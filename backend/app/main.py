@@ -160,6 +160,48 @@ def timeline(case_id: str):
     return {"items": items, "gaps": gaps, "status": "미확정",
             "note": "자료로 정리한 시간 순서이며 책임 판단이 아닙니다. 순서는 원인을 뜻하지 않습니다. 간격은 프로그램(calc.py)이 계산했습니다."}
 
+# 마방: 글 목록은 서버 메모리에만 둔다(서버를 끄면 사라진다). 글쓴이는 저장하지 않는다(익명).
+BANG_SECTIONS = ["와글와글", "자료공유", "Q&A", "기타"]
+BANG_MAX_TEXT, BANG_MAX_POSTS = 500, 200
+_BANG = {
+    "와글와글": ["자유롭게 이야기하는 칸입니다. 글쓴이는 표시하지 않습니다."],
+    "자료공유": ["도움이 되는 자료의 이름과 얻는 곳을 적는 칸입니다."],
+    "Q&A": ["묻고 답하는 칸입니다. 법률 자문이 아니며, 판단은 변호사와 당사자가 합니다."],
+    "기타": ["위 세 칸에 맞지 않는 글을 쓰는 칸입니다."],
+}
+_BANG_POSTS = {s: [{"text": t, "label": "예시 글", "at": ""} for t in ts] for s, ts in _BANG.items()}
+
+def _bang(section):
+    if section not in BANG_SECTIONS:
+        raise HTTPException(404, "없는 칸입니다")
+    return _BANG_POSTS[section]
+
+class BangPost(BaseModel):
+    text: str
+
+@app.get("/api/bang")
+def bang_sections():
+    return {"sections": BANG_SECTIONS, "max_text": BANG_MAX_TEXT,
+            "notice": "시연판입니다. 실제 사건 자료와 개인정보는 쓰지 마십시오. 글쓴이는 표시하지 않으며, 서버를 끄면 글이 사라집니다."}
+
+@app.get("/api/bang/{section}")
+def bang_list(section: str):
+    return {"section": section, "posts": list(reversed(_bang(section)))}
+
+@app.post("/api/bang/{section}")
+def bang_post(section: str, body: BangPost):
+    posts = _bang(section)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "글이 비어 있습니다")
+    if len(text) > BANG_MAX_TEXT:
+        raise HTTPException(400, f"글은 {BANG_MAX_TEXT}자까지 쓸 수 있습니다")
+    if len(posts) >= BANG_MAX_POSTS:
+        raise HTTPException(400, "이 칸이 가득 찼습니다")
+    from datetime import datetime
+    posts.append({"text": text, "label": "새 글", "at": datetime.now().strftime("%Y-%m-%d %H:%M")})
+    return {"section": section, "posts": list(reversed(posts))}
+
 @app.get("/api/ai/ping")
 def ai_ping():
     """OpenAI 키 시험. 사건 자료를 보내지 않고, 키 값도 돌려주지 않는다."""

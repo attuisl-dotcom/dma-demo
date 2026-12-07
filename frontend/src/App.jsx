@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useState } from 'react'
 import CauseMap from './CauseMap.jsx'
+import Bang from './Bang.jsx'
+import Share from './Share.jsx'
 const CASE = '가상-001'
 const won = n => n.toLocaleString('ko-KR') + '원'
 const TABS = ['대시보드', '자료', '유형 확인', '타임밴드', '계산표·추정 손해액', '근인맵', '사건 공유', '마방']
-const NOT_BUILT = ['사건 공유', '마방']
+const NOT_BUILT = []
 const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '확정': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
 
 export default function App() {
@@ -180,6 +182,10 @@ export default function App() {
 
       {tab === '근인맵' && (cm ? <CauseMap cm={cm} sel={cmSel} setSel={setCmSel} ok={cmOk} setOk={setCmOk} goTimeline={goTimeline} />
         : <section className="card"><h2>근인맵</h2><p className="warn">근인맵을 불러오지 못했습니다.</p></section>)}
+
+      {tab === '사건 공유' && <Share d={d} tl={tl} cm={cm} tlOk={tlOk} cmOk={cmOk} aiRatio={aiRatio} aiRatioOk={aiRatioOk} chk={chk} />}
+
+      {tab === '마방' && <Bang />}
 
       {NOT_BUILT.includes(tab) && <section className="card"><h2>{tab}</h2><p>이 화면은 아직 만들지 않았습니다.</p></section>}
     </main>
