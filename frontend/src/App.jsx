@@ -10,12 +10,15 @@ export default function App() {
   const [chk, setChk] = useState(null)
   const [confirmed, setConfirmed] = useState('')
   const [err, setErr] = useState('')
+  const [ratio, setRatio] = useState(null)
+  const [ratioOk, setRatioOk] = useState(false)
 
   useEffect(() => {
     Promise.all([
       fetch(`/api/cases/${CASE}/dashboard`).then(r => r.json()),
       fetch('/api/types').then(r => r.json()),
-    ]).then(([dash, ty]) => { setD(dash); setTypes(ty); setChk(dash.default_type) })
+      fetch(`/api/cases/${CASE}/ratio`).then(r => r.ok ? r.json() : null),
+    ]).then(([dash, ty, rt]) => { setD(dash); setTypes(ty); setChk(dash.default_type); setRatio(rt) })
       .catch(() => setErr('서버(FastAPI)에 연결하지 못했습니다. 백엔드를 먼저 켜 주십시오.'))
   }, [])
 
@@ -63,5 +66,12 @@ export default function App() {
           <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
           <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음)</td></tr></tbody></table>
         <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>
+
+      {ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{ratioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {ratioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
+        <p className="big">갑 {ratio.gap} : 을 {ratio.eul}</p>
+        <p>{ratio.type_no} · {ratio.situation}</p>
+        <p className="sub">출처: {ratio.source} 쪽 {ratio.page} (기본 비율). 숫자는 프로그램이 기준표에서 찾았습니다.</p>
+        <p className="sub">{ratio.note}</p>
+        <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setRatioOk(true)}>맞음</button></section>}
     </main></>)
 }

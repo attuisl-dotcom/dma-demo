@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from . import calc
+from .ratio_data import find_ratio
 from .repo import get_case
 from .demo_data import EVIDENCE_MAP
 from .types_data import TYPES, EVIDENCE, FRAGILE, WHERE
@@ -66,6 +67,16 @@ def type_check(case_id: str, body: TypePick):
     if not get_case(case_id):
         raise HTTPException(404, "사건이 없습니다")
     return _check(body.type_id)
+
+@app.get("/api/cases/{case_id}/ratio")
+def ratio(case_id: str):
+    if not get_case(case_id):
+        raise HTTPException(404, "사건이 없습니다")
+    r = find_ratio(case_id)
+    if not r:
+        raise HTTPException(404, "이 사건의 추정 비율 유형이 아직 없습니다")
+    return {**r, "label": "추정", "status": "미확정",
+            "note": "기준표의 기본 비율입니다. 수정요소는 반영하지 않았습니다. 사건의 결과를 예측하지 않습니다. 최종 판단은 변호사 또는 당사자가 합니다."}
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.exists():
