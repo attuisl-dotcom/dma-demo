@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import CauseMap from './CauseMap.jsx'
 const CASE = '가상-001'
 const won = n => n.toLocaleString('ko-KR') + '원'
-const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
+const TABS = ['대시보드', '자료', '유형 확인', '타임밴드', '계산표·추정 손해액', '근인맵', '사건 공유', '마방']
+const NOT_BUILT = ['사건 공유', '마방']
+const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '확정': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
 
 export default function App() {
   const [d, setD] = useState(null)
@@ -17,6 +20,15 @@ export default function App() {
   const [readBusy, setReadBusy] = useState(false)
   const [readErr, setReadErr] = useState('')
   const [okItems, setOkItems] = useState({})
+  const [tab, setTab] = useState('대시보드')
+  const [tl, setTl] = useState(null)
+  const [tlOk, setTlOk] = useState({})
+  const [tlSel, setTlSel] = useState(null)
+  const [cm, setCm] = useState(null)
+  const [cmSel, setCmSel] = useState(null)
+  const [cmOk, setCmOk] = useState({})
+  const goTimeline = no => { setTlSel(no); setTab('타임밴드') }
+  const goNode = id => { setCmSel(id); setTab('근인맵') }
   const [typeRes, setTypeRes] = useState(null)
   const [typeBusy, setTypeBusy] = useState(false)
   const [typeErr, setTypeErr] = useState('')
@@ -48,7 +60,9 @@ export default function App() {
       fetch(`/api/cases/${CASE}/dashboard`).then(r => r.json()),
       fetch('/api/types').then(r => r.json()),
       fetch(`/api/cases/${CASE}/ratio`).then(r => r.ok ? r.json() : null),
-    ]).then(([dash, ty, rt]) => { setD(dash); setTypes(ty); setChk(dash.default_type); setRatio(rt) })
+      fetch(`/api/cases/${CASE}/timeline`).then(r => r.ok ? r.json() : null),
+      fetch(`/api/cases/${CASE}/causemap`).then(r => r.ok ? r.json() : null),
+    ]).then(([dash, ty, rt, tline, cmap]) => { setD(dash); setTypes(ty); setChk(dash.default_type); setRatio(rt); setTl(tline); setCm(cmap) })
       .catch(() => setErr('서버(FastAPI)에 연결하지 못했습니다. 백엔드를 먼저 켜 주십시오.'))
   }, [])
 
@@ -61,10 +75,15 @@ export default function App() {
   if (err) return <main><p className="warn">{err}</p></main>
   if (!d) return <main><p>불러오는 중…</p></main>
   const shown = confirmed ? chk : null
+  const miss = chk ? chk.rows.filter(r => r.status === '없음').length : 0
+  const need = chk ? chk.rows.filter(r => r.status === '확인 필요').length : 0
   return (<>
     <div className="notice">{d.notice}</div>
     <header><h1>DMA 대시보드 · {d.case.id} {d.case.title}</h1><span><span className="demo">가상사건 시연</span> <Badge t="미확정" /> {d.status}</span></header>
+    <nav className="tabs" role="tablist" aria-label="화면 탭">{TABS.map(t =>
+      <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
+      {tab === '대시보드' && <>
       <div className="card row"><div><div className="sub">사건</div><strong>{d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong></div></div>
         <div style={{ textAlign: 'right' }}>올린 자료 <strong>{d.case.documents}개</strong> · 원본 봉인</div></div>
 
@@ -72,7 +91,9 @@ export default function App() {
         <div className="grid">{d.checks.map(c => <div className="card" key={c.title}>
           <div className="row"><strong>{c.title}</strong><Badge t={c.badge} /></div>
           <div className="big">{c.headline}</div><div>{c.body}</div><div className="sub">출처: {c.source}</div></div>)}</div></section>
+      </>}
 
+      {tab === '유형 확인' && <>
       <section className="grid grid2">
         <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 후보만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
           <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiType} disabled={typeBusy}>{typeBusy ? '제안 받는 중…' : 'AI 제안 받기'}</button></p>
@@ -100,15 +121,16 @@ export default function App() {
           {shown && <p className="fixed" role="status">{shown.type.id} {shown.type.name}(으)로 확인했습니다. 자료 충족도: 핵심 증빙 {shown.total}개 중 {shown.have}개</p>}
         </>}</div>
       </section>
+      </>}
 
-      <section className="card"><h2>계산표 · 추정 손해액</h2>
+      {tab === '계산표·추정 손해액' && <section className="card"><h2>계산표 · 추정 손해액</h2>
         <table><tbody>{d.calc.items.map(i => <tr key={i.name}><td>{i.name}</td><td className="n">{won(i.amount)}</td></tr>)}
           <tr><td>문서 합계란</td><td className="n">{won(d.calc.doc_total)}</td></tr>
           <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
           <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음)</td></tr></tbody></table>
-        <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>
+        <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>}
 
-      <section className="card"><div className="row"><h2>AI로 읽기 (시험)</h2><Badge t="미확정" /></div>
+      {tab === '자료' && <section className="card"><div className="row"><h2>AI로 읽기 (시험)</h2><Badge t="미확정" /></div>
         <p className="sub">가상 자료만 읽습니다. AI는 글에 적힌 것만 뽑고, 원문 인용이 없는 항목은 서버가 버립니다. 사람이 [맞음]을 눌러야 확정됩니다.</p>
         <p><select value={readDoc} onChange={e => setReadDoc(e.target.value)}><option value="01">01 갑 사고경위 진술서</option><option value="03">03 정비업소 수리 견적서</option></select>{' '}
           <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiRead} disabled={readBusy}>{readBusy ? '읽는 중…' : 'AI로 읽기'}</button></p>
@@ -119,9 +141,9 @@ export default function App() {
             {readRes.items.map((i, n) => <tr key={n}><td>{i.kind}</td><td><strong>{i.value}</strong></td><td className="sub">“{i.quote}”<div>출처: {i.source}</div></td>
               <td>{okItems[n] ? <Badge t="있음" /> : <><Badge t="미확정" /> <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setOkItems({ ...okItems, [n]: true })}>맞음</button></>}</td></tr>)}</tbody></table>
           <p className="sub">{readRes.note}</p></>}
-      </section>
+      </section>}
 
-      {ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
+      {tab === '유형 확인' && ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
         <p className="sub">AI가 자료(01 진술서)와 기준표를 보고 비율 숫자를 제시합니다. 사람이 [맞음]을 눌러야 확정되고, 최종 판단은 변호사 또는 당사자가 합니다.</p>
         <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={askRatio} disabled={aiRatioBusy}>{aiRatioBusy ? '제시 받는 중…' : 'AI로 비율 제시'}</button></p>
         {aiRatioErr && <p className="warn">{aiRatioErr}</p>}
@@ -142,5 +164,30 @@ export default function App() {
           <p className="sub">{aiRatio.note}</p></div>}
         <p className="sub">기준표 대조값(프로그램이 기준표에서 찾은 값): 갑 {ratio.gap} : 을 {ratio.eul} · {ratio.type_no} · {ratio.source} 쪽 {ratio.page}</p>
       </section>}
-    </main></>)
+
+      {tab === '타임밴드' && <section className="card"><div className="row"><h2>타임밴드 (연표 상세)</h2><Badge t="미확정" /></div>
+        {!tl && <p className="warn">타임밴드를 불러오지 못했습니다.</p>}
+        {tl && <>
+          <p className="sub">{tl.note}</p>
+          <table><thead><tr><th>번호</th><th>일시</th><th>내용</th><th>출처 · 원문 인용</th><th>근인맵 노드</th><th>상태</th></tr></thead><tbody>
+            {tl.items.map(i => { const g = tl.gaps.find(x => x.after === i.no); return <Fragment key={i.no}>
+              <tr className={tlSel === i.no ? 'sel' : ''}><td><strong>{i.no}</strong></td><td>{i.when}<div className="sub">{i.clock}</div></td><td>{i.title}</td>
+                <td className="sub">출처: {i.source}<div>{i.quote_ok ? <>원문 인용: “{i.quote}”</> : <span className="warn">{i.quote}</span>}</div></td>
+                <td>{(i.node_ids || []).length ? i.node_ids.map(id => <button key={id} className="pick cmbtn" onClick={() => goNode(id)}>{id}</button>) : <span className="sub">없음</span>}</td>
+                <td>{tlOk[i.no] ? <Badge t="확정" /> : <><Badge t="미확정" /> <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setTlOk({ ...tlOk, [i.no]: true })}>맞음</button></>}</td></tr>
+              {g && <tr><td colSpan={6} className="sub">↓ {g.text} ({g.basis}, 프로그램 계산)</td></tr>}</Fragment> })}</tbody></table></>}
+      </section>}
+
+      {tab === '근인맵' && (cm ? <CauseMap cm={cm} sel={cmSel} setSel={setCmSel} ok={cmOk} setOk={setCmOk} goTimeline={goTimeline} />
+        : <section className="card"><h2>근인맵</h2><p className="warn">근인맵을 불러오지 못했습니다.</p></section>)}
+
+      {NOT_BUILT.includes(tab) && <section className="card"><h2>{tab}</h2><p>이 화면은 아직 만들지 않았습니다.</p></section>}
+    </main>
+    <footer className="band">
+      <div className="tb" role="group" aria-label="타임밴드">{!tl ? <span className="sub">타임밴드를 불러오지 못했습니다</span> : tl.items.map(i => { const g = tl.gaps.find(x => x.after === i.no); return <Fragment key={i.no}>
+        <button className="dot" onClick={() => { setTlSel(i.no); (i.node_ids || []).length ? goNode(i.node_ids[0]) : setTab('타임밴드') }} aria-label={`${i.no}. ${i.title} ${i.when}`}>
+          <span className={'pt' + (tlOk[i.no] ? ' ok' : '')} /><span className="lb">{i.title}</span><span className="sub">{i.when} {i.clock}</span></button>
+        {g && <span className="gap" title={g.basis}>{g.text}</span>}</Fragment> })}</div>
+      <span className="fixed">{chk ? `필수 항목 누락 ${miss}개 · 확인 필요 ${need}개 (${chk.type.id})` : '필수 항목 누락: 유형을 불러오는 중'}</span>
+    </footer></>)
 }

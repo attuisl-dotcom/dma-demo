@@ -79,6 +79,87 @@ def ratio(case_id: str):
     return {**r, "label": "추정", "status": "미확정",
             "note": "기준표의 기본 비율입니다. 수정요소는 반영하지 않았습니다. 사건의 결과를 예측하지 않습니다. 최종 판단은 변호사 또는 당사자가 합니다."}
 
+CM_BRANCHES = ["사고 전", "직접 행위", "충돌", "사고 후 손해"]
+CM_CHAIN = ["N-01", "N-02", "N-03", "N-05", "N-06"]  # 앞뒤 검사를 하는 연결 순서
+
+def _causemap(c):
+    """근인맵 노드. 원문 인용은 자료 본문(DOC_TEXTS)에 실제로 있는지 문자열로 확인하고, 없으면 '확인 불가'로 둔다."""
+    st, est, acc = c["times"]["statement"], c["estimate"], c["accident_date"]
+    t_acc = f"{acc}T{st['hhmmss'][:5]}"
+    shown = f"{acc} {st['hhmmss'][:5]}경"
+    recount = calc.sum_amounts(est["items"])
+    diff = est["doc_total"] - recount
+    names = {d["no"]: f"{d['no']} {d['name']}" for d in c["documents"]}
+    defs = [
+        dict(id="N-01", branch="사고 전", label="갑이 직진 신호(녹색)를 보고 직진 중이었다고 진술", time=t_acc, shown=shown, tl_no=2,
+             said_by="갑 진술", ev=["E24"], src=[("01", "직진 신호(녹색)를 보고 직진하던 중")]),
+        dict(id="N-02", branch="직접 행위", label="맞은편에서 좌회전하던 을의 SUV와 부딪혔다고 진술", time=t_acc, shown=shown, tl_no=2,
+             said_by="갑 진술", ev=["E24", "E01"], src=[("01", "맞은편에서 좌회전하던 을의 SUV와 부딪혔습니다")]),
+        dict(id="N-03", branch="직접 행위", label="을의 차가 좌회전 신호가 아닌 상태로 진입했다고 갑이 진술", time=t_acc, shown=shown, tl_no=2,
+             said_by="갑 진술", ev=["E24", "E22", "E06"], src=[("01", "을의 차는 좌회전 신호가 아닌 상태로 진입했습니다")]),
+        dict(id="N-04", branch="직접 행위", label="을의 진술과 을 쪽 자료", time=None, shown="시각 미상", tl_no=None,
+             said_by="을 진술 자료 없음", ev=[], src=[]),
+        dict(id="N-05", branch="충돌", label="갑 차량 앞 범퍼가 파손되었다고 진술하고, 견적서에 범퍼 교체 항목이 있음", time=t_acc, shown=shown, tl_no=2,
+             said_by="갑 진술, 서류", ev=["E24", "E16", "E05"], src=[("01", "차량 앞 범퍼가 파손되었습니다"), ("03", "범퍼 교체 320,000원")]),
+        dict(id="N-06", branch="사고 후 손해",
+             label=f"갑 차량 수리 견적: 문서 합계란 {est['doc_total']:,}원, 항목 합계 {recount:,}원, 차이 {diff:,}원(프로그램 계산)",
+             time=est.get("date"), shown=est.get("date") or "시각 미상", tl_no=4 if est.get("date") else None,
+             said_by="서류", ev=["E16"], src=[("03", f"합계 {est['doc_total']:,}원")]),
+        dict(id="N-07", branch="사고 후 손해", label="을 차량 수리비, 갑 치료비, 휴차료·대차료", time=None, shown="시각 미상", tl_no=None,
+             said_by="자료 없음", ev=[], src=[]),
+    ]
+    nodes, prev = [], None
+    for d in defs:
+        srcs = [{"doc": names.get(no, no), "quote": q, "ok": q in DOC_TEXTS.get(no, "")} for no, q in d["src"]]
+        state = "자료 없음" if not srcs else ("후보" if all(s["ok"] for s in srcs) else "확인 불가")
+        order = "해당 없음"
+        if d["id"] in CM_CHAIN:
+            order = "첫 노드" if prev is None else calc.link_order(prev["time"], d["time"])
+            prev = d
+        nodes.append({"id": d["id"], "branch": d["branch"], "label": d["label"], "time": d["shown"], "said_by": d["said_by"],
+                      "evidence": [{"no": e, "name": EVIDENCE[e], "status": EVIDENCE_MAP.get(e, ("없음", ""))[0]} for e in d["ev"]],
+                      "sources": srcs, "state": state, "tl_no": d["tl_no"], "order": order,
+                      "none_note": "올라온 자료 6개 안에 없음" if not srcs else ""})
+    return {"branches": CM_BRANCHES, "nodes": nodes,
+            "notice": "자료로 정리한 연결이며 책임 판단이 아닙니다.",
+            "note": "노드 상태: 후보는 사람이 확인하기 전, 자료 없음은 뒷받침 자료가 올라오지 않은 상태(0이 아님). 순서 검사는 프로그램이 했습니다."}
+
+@app.get("/api/cases/{case_id}/causemap")
+def causemap(case_id: str):
+    c = get_case(case_id)
+    if not c:
+        raise HTTPException(404, "사건이 없습니다")
+    return _causemap(c)
+
+@app.get("/api/cases/{case_id}/timeline")
+def timeline(case_id: str):
+    """타임밴드 항목과 간격. 간격(분·일)은 calc.py가 계산한다. 항목은 모두 사람 확인 전(미확정)."""
+    c = get_case(case_id)
+    if not c:
+        raise HTTPException(404, "사건이 없습니다")
+    st, vd, ph, est, acc = c["times"]["statement"], c["times"]["video"], c["photo"], c["estimate"], c["accident_date"]
+    NOQ = "시연 자료에 본문이 없어 원문 인용 확인 불가"
+    items = [
+        {"no": 1, "when": ph["date"], "clock": "", "title": "현장 사진 촬영일", "source": ph["source"], "quote": NOQ, "quote_ok": False},
+        {"no": 2, "when": acc, "clock": st["hhmmss"][:5] + "경", "title": "사고 시각(진술·접수)", "source": st["source"],
+         "quote": st.get("quote", NOQ), "quote_ok": "quote" in st},
+        {"no": 3, "when": "날짜 미기재", "clock": vd["hhmmss"] + " (영상 시계)", "title": "영상 시계 시각", "source": vd["source"], "quote": NOQ, "quote_ok": False},
+    ]
+    if est.get("date"):
+        items.append({"no": 4, "when": est["date"], "clock": "", "title": "수리 견적일", "source": est["source"],
+                      "quote": est.get("date_quote", NOQ), "quote_ok": "date_quote" in est})
+    gaps = [
+        {"after": 1, "text": f"{calc.days_before(ph['date'], acc)}일", "basis": "사진 촬영일과 사고일"},
+        {"after": 2, "text": f"{calc.time_gap_minutes(st['hhmmss'], vd['hhmmss'])}분", "basis": "진술·접수 시각과 영상 시계"},
+    ]
+    if est.get("date"):
+        gaps.append({"after": 3, "text": f"{calc.days_between(acc, est['date'])}일", "basis": "사고일과 견적일"})
+    nodes = _causemap(c)["nodes"]
+    for i in items:
+        i["node_ids"] = [n["id"] for n in nodes if n["tl_no"] == i["no"]]
+    return {"items": items, "gaps": gaps, "status": "미확정",
+            "note": "자료로 정리한 시간 순서이며 책임 판단이 아닙니다. 순서는 원인을 뜻하지 않습니다. 간격은 프로그램(calc.py)이 계산했습니다."}
+
 @app.get("/api/ai/ping")
 def ai_ping():
     """OpenAI 키 시험. 사건 자료를 보내지 않고, 키 값도 돌려주지 않는다."""
