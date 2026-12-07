@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+const CASE = '가상-001'
+const won = n => n.toLocaleString('ko-KR') + '원'
+const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
+
+export default function App() {
+  const [d, setD] = useState(null)
+  const [types, setTypes] = useState([])
+  const [pick, setPick] = useState('교통-01')
+  const [chk, setChk] = useState(null)
+  const [confirmed, setConfirmed] = useState('')
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    Promise.all([
+      fetch(`/api/cases/${CASE}/dashboard`).then(r => r.json()),
+      fetch('/api/types').then(r => r.json()),
+    ]).then(([dash, ty]) => { setD(dash); setTypes(ty); setChk(dash.default_type) })
+      .catch(() => setErr('서버(FastAPI)에 연결하지 못했습니다. 백엔드를 먼저 켜 주십시오.'))
+  }, [])
+
+  const choose = id => {
+    setPick(id)
+    fetch(`/api/cases/${CASE}/type-check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type_id: id }) })
+      .then(r => r.json()).then(setChk)
+  }
+
+  if (err) return <main><p className="warn">{err}</p></main>
+  if (!d) return <main><p>불러오는 중…</p></main>
+  const shown = confirmed ? chk : null
+  return (<>
+    <div className="notice">{d.notice}</div>
+    <header><h1>DMA 대시보드 · {d.case.id} {d.case.title}</h1><span><span className="demo">가상사건 시연</span> <Badge t="미확정" /> {d.status}</span></header>
+    <main>
+      <div className="card row"><div><div className="sub">사건</div><strong>{d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong></div></div>
+        <div style={{ textAlign: 'right' }}>올린 자료 <strong>{d.case.documents}개</strong> · 원본 봉인</div></div>
+
+      <section><h2>확인할 곳 {d.checks.length}개</h2>
+        <div className="grid">{d.checks.map(c => <div className="card" key={c.title}>
+          <div className="row"><strong>{c.title}</strong><Badge t={c.badge} /></div>
+          <div className="big">{c.headline}</div><div>{c.body}</div><div className="sub">출처: {c.source}</div></div>)}</div></section>
+
+      <section className="grid grid2">
+        <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 후보만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
+          <div role="radiogroup" aria-label="사고 유형">{types.map(t =>
+            <button key={t.id} role="radio" aria-checked={pick === t.id} className="pick" onClick={() => choose(t.id)}>
+              {t.id} {t.name} {t.id === '교통-01' && <Badge t="미확정" />}<div className="sub">다툼의 중심: {t.focus}</div></button>)}</div></div>
+        <div className="card">{chk && <>
+          <h2>{chk.type.id} {chk.type.name} · 핵심 증빙</h2>
+          <p className="fixed">핵심 증빙 {chk.total}개 중 {chk.have}개 있음</p>
+          <table><thead><tr><th>핵심 증빙</th><th>상태</th><th>받는 곳</th></tr></thead><tbody>
+            {chk.rows.map(r => <tr key={r.no}><td><strong>{r.no}</strong> {r.name}{r.fragile && <span className="warn"> ⚠ 사라질 위험</span>}{r.source && <div className="sub">{r.source}</div>}</td>
+              <td><Badge t={r.status} /></td><td className="sub">{r.where}</td></tr>)}</tbody></table>
+          <p className="sub">핵심 표시는 기획서의 판단이며 기관이 요구한 목록이 아닙니다. 자료 충족도는 올린 자료의 정도일 뿐 사건의 결과와 관계가 없습니다.</p>
+          <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setConfirmed(chk.type.id)}>이 유형으로 확인</button>
+          {shown && <p className="fixed" role="status">{shown.type.id} {shown.type.name}(으)로 확인했습니다. 자료 충족도: 핵심 증빙 {shown.total}개 중 {shown.have}개</p>}
+        </>}</div>
+      </section>
+
+      <section className="card"><h2>계산표 · 추정 손해액</h2>
+        <table><tbody>{d.calc.items.map(i => <tr key={i.name}><td>{i.name}</td><td className="n">{won(i.amount)}</td></tr>)}
+          <tr><td>문서 합계란</td><td className="n">{won(d.calc.doc_total)}</td></tr>
+          <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
+          <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음)</td></tr></tbody></table>
+        <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>
+    </main></>)
+}
