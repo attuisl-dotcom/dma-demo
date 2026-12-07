@@ -26,6 +26,16 @@ export default function App() {
       .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.detail || '실패'); return j })
       .then(setTypeRes).catch(e => setTypeErr(e.message)).finally(() => setTypeBusy(false))
   }
+  const [aiRatio, setAiRatio] = useState(null)
+  const [aiRatioBusy, setAiRatioBusy] = useState(false)
+  const [aiRatioErr, setAiRatioErr] = useState('')
+  const [aiRatioOk, setAiRatioOk] = useState(false)
+  const askRatio = () => {
+    setAiRatioBusy(true); setAiRatioErr(''); setAiRatio(null); setAiRatioOk(false)
+    fetch(`/api/cases/${CASE}/ai/ratio`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc_no: '01' }) })
+      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.detail || '실패'); return j })
+      .then(setAiRatio).catch(e => setAiRatioErr(e.message)).finally(() => setAiRatioBusy(false))
+  }
   const aiRead = () => {
     setReadBusy(true); setReadErr(''); setReadRes(null); setOkItems({})
     fetch(`/api/cases/${CASE}/ai/read`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc_no: readDoc }) })
@@ -111,11 +121,26 @@ export default function App() {
           <p className="sub">{readRes.note}</p></>}
       </section>
 
-      {ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{ratioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {ratioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
-        <p className="big">갑 {ratio.gap} : 을 {ratio.eul}</p>
-        <p>{ratio.type_no} · {ratio.situation}</p>
-        <p className="sub">출처: {ratio.source} 쪽 {ratio.page} (기본 비율). 숫자는 프로그램이 기준표에서 찾았습니다.</p>
-        <p className="sub">{ratio.note}</p>
-        <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setRatioOk(true)}>맞음</button></section>}
+      {ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
+        <p className="sub">AI가 자료(01 진술서)와 기준표를 보고 비율 숫자를 제시합니다. 사람이 [맞음]을 눌러야 확정되고, 최종 판단은 변호사 또는 당사자가 합니다.</p>
+        <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={askRatio} disabled={aiRatioBusy}>{aiRatioBusy ? '제시 받는 중…' : 'AI로 비율 제시'}</button></p>
+        {aiRatioErr && <p className="warn">{aiRatioErr}</p>}
+        {aiRatio && <div className="card" style={{ borderStyle: aiRatioOk ? 'solid' : 'dashed' }}>
+          <p className="sub">AI 제시 (미확정) · 자료: {aiRatio.doc} · 모델: {aiRatio.model}</p>
+          {!aiRatio.candidate && <p>서버가 이 제시를 버렸습니다. 이유: {aiRatio.why}</p>}
+          {aiRatio.candidate && <>
+            <p className="big">갑 {aiRatio.candidate.gap} : 을 {aiRatio.candidate.eul}</p>
+            <p>{aiRatio.candidate.type_no} · {aiRatio.candidate.situation}</p>
+            <p>{aiRatio.candidate.reason}</p>
+            <p className="sub">자료 인용: “{aiRatio.candidate.quote}” · 출처: {aiRatio.doc}</p>
+            <p className="sub">기준표 출처: {aiRatio.source} 쪽 {aiRatio.candidate.page} (기본 비율)</p>
+            {aiRatio.candidate.matches_table && aiRatio.candidate.same_as_lookup
+              ? <p className="sub">기준표 대조: 기준표 값과 같습니다.</p>
+              : <p className="warn">기준표 대조: 기준표 값과 다릅니다. 확인이 필요합니다.</p>}
+            {!aiRatioOk && <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setAiRatioOk(true)}>맞음</button>}
+          </>}
+          <p className="sub">{aiRatio.note}</p></div>}
+        <p className="sub">기준표 대조값(프로그램이 기준표에서 찾은 값): 갑 {ratio.gap} : 을 {ratio.eul} · {ratio.type_no} · {ratio.source} 쪽 {ratio.page}</p>
+      </section>}
     </main></>)
 }

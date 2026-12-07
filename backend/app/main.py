@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from . import calc
-from .ratio_data import find_ratio
+from .ratio_data import find_ratio, RATIO_TABLE, SOURCE_NAME
 from . import llm
 from .repo import get_case
 from .demo_data import EVIDENCE_MAP, DOC_TEXTS
@@ -132,6 +132,30 @@ def ai_type(case_id: str, body: TypeReq):
     return {"doc": source, "model": res["model"], "status": "미확정",
             "candidates": [{**i, "source": source} for i in res["candidates"]], "rejected": res["rejected"], "rejected_items": res.get("rejected_items", []),
             "note": "AI가 제안한 후보입니다. 순서는 점수나 확률이 아닙니다. 원문 인용이 없거나 목록에 없는 유형은 서버가 버렸습니다. 유형은 사람이 [이 유형으로 확인]을 눌러야 확정됩니다."}
+
+@app.post("/api/cases/{case_id}/ai/ratio")
+def ai_ratio(case_id: str, body: TypeReq):
+    """A7: AI가 비율 숫자를 제시한다(대표님 결정 2026-12-07). 사람이 [맞음]을 눌러야 확정된다."""
+    c = get_case(case_id)
+    if not c:
+        raise HTTPException(404, "사건이 없습니다")
+    doc = next((d for d in c["documents"] if d["no"] == body.doc_no), None)
+    text = DOC_TEXTS.get(body.doc_no) if case_id == "가상-001" else None
+    if not doc or not text:
+        raise HTTPException(404, "이 자료는 아직 글로 읽을 수 없습니다(시험은 01, 03번만)")
+    try:
+        res = llm.propose_ratio(text, RATIO_TABLE)
+    except llm.LlmNotConfigured as e:
+        raise HTTPException(503, str(e))
+    except llm.LlmError as e:
+        raise HTTPException(502, str(e))
+    ref = find_ratio(case_id)
+    cand = res["candidate"]
+    if cand:
+        cand["same_as_lookup"] = bool(ref and cand["gap"] == ref["gap"] and cand["eul"] == ref["eul"])
+    return {"doc": f"{doc['no']} {doc['name']}", "model": res["model"], "status": "미확정", "label": "추정",
+            "candidate": cand, "why": res["why"], "source": SOURCE_NAME,
+            "note": "AI가 제시한 추정 비율입니다. 기준표의 기본 비율이며 수정요소는 반영하지 않았습니다. 사건의 결과를 예측하지 않습니다. 사람이 [맞음]을 눌러야 확정되고, 최종 판단은 변호사 또는 당사자가 합니다."}
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.exists():

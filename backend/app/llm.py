@@ -130,3 +130,63 @@ def propose_types(text: str, types: list) -> dict:
             rejected += 1
             rejected_items.append({"type_id": tid, "why": why, "quote": quote})
     return {"candidates": ok, "rejected": rejected, "rejected_items": rejected_items, "model": MODEL}
+
+
+def propose_ratio(text: str, table: dict) -> dict:
+    """A7 추정 비율 제시. 글 자료와 기준표 항목을 보고 AI가 비율 숫자 하나를 제시한다(대표님 결정 2026-12-07).
+    서버가 검사한다: 유형 번호가 표에 있고, 사실 인용이 원문에 있고, 두 숫자가 0~100이며 합이 100이어야 한다.
+    AI가 낸 숫자가 기준표 값과 다르면 버리지 않고 '기준표와 다름'으로 표시한다. 계산·승패 예측은 시키지 않는다."""
+    key = os.getenv("LLM_API_KEY")
+    if not key:
+        raise LlmNotConfigured("LLM_API_KEY가 없습니다.")
+    listing = "\n".join(
+        f"{no} | {t['situation']} | A={t['a']} 과실 {t['ratio_a']}, B={t['b']} 과실 {t['ratio_b']} | 인정기준 인쇄 쪽 {t['page']}"
+        for no, t in table.items())
+    system = (
+        "너는 분쟁 자료를 정리하는 도우미다. 아래 기준표 항목 중에서 주어진 글의 사고에 맞는 항목 하나를 골라, 그 항목의 과실비율 숫자를 제시한다. "
+        "기준표에 없는 항목은 쓰지 않는다. 글에 없는 사실은 쓰지 않는다. 사건의 결과(승패, 합의금)는 예측하지 않는다. 계산하지 않는다. "
+        "글쓴이의 주장은 사실처럼 단정하지 말고 글에는 ~라고 적혀 있다 형태로만 쓴다. "
+        '반드시 JSON 한 개로만 답한다: {"type_no":"기준표의 유형 번호","gap_is":"a 또는 b (글을 쓴 갑이 기준표의 A에 해당하면 a, B에 해당하면 b)",'
+        '"ratio_a":A의 과실 숫자,"ratio_b":B의 과실 숫자,"reason":"이 항목을 고른 이유 한 문장","fact_quote":"글에서 그대로 복사한 원문"}. '
+        "fact_quote는 글에 있는 문장 조각을 한 글자도 바꾸지 말고 그대로 복사한다.\n\n기준표:\n" + listing
+    )
+    try:
+        r = httpx.post(f"{OPENAI_BASE}/chat/completions",
+                       headers={"Authorization": f"Bearer {key}"},
+                       json={"model": MODEL, "response_format": {"type": "json_object"},
+                             "messages": [{"role": "system", "content": system},
+                                          {"role": "user", "content": text}]},
+                       timeout=60)
+    except httpx.HTTPError as e:
+        raise LlmError(f"OpenAI에 연결하지 못했습니다: {type(e).__name__}")
+    if r.status_code != 200:
+        raise LlmError(f"OpenAI 호출 실패(상태 코드 {r.status_code})")
+    try:
+        it = json.loads(r.json()["choices"][0]["message"]["content"])
+    except (KeyError, ValueError, TypeError):
+        raise LlmError("AI 답을 읽지 못했습니다.")
+    no, gap_is = (it.get("type_no") or ""), (it.get("gap_is") or "").lower()
+    reason, quote = (it.get("reason") or ""), (it.get("fact_quote") or "")
+    try:
+        ra, rb = int(it.get("ratio_a")), int(it.get("ratio_b"))
+    except (TypeError, ValueError):
+        ra = rb = None
+    why = None
+    if no not in table:
+        why = "유형 번호가 기준표에 없음"
+    elif gap_is not in ("a", "b"):
+        why = "갑이 A인지 B인지 답이 없음"
+    elif ra is None or not (0 <= ra <= 100 and 0 <= rb <= 100 and ra + rb == 100):
+        why = "비율 숫자가 0~100이 아니거나 합이 100이 아님"
+    elif not reason or not quote:
+        why = "이유 또는 원문 인용이 비어 있음"
+    elif _norm(quote) not in _norm(text):
+        why = "원문 인용이 자료 글에 그대로 없음"
+    if why:
+        return {"candidate": None, "why": why, "model": MODEL, "raw_quote": quote}
+    t = table[no]
+    gap, eul = (ra, rb) if gap_is == "a" else (rb, ra)
+    same = (ra == t["ratio_a"] and rb == t["ratio_b"])
+    return {"candidate": {"type_no": no, "situation": t["situation"], "gap": gap, "eul": eul, "gap_is": gap_is,
+                           "reason": reason, "quote": quote, "page": t["page"], "matches_table": same},
+            "why": None, "model": MODEL}
