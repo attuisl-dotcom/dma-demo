@@ -111,7 +111,7 @@ def _causemap(c):
     nodes, prev = [], None
     for d in defs:
         srcs = [{"doc": names.get(no, no), "quote": q, "ok": q in DOC_TEXTS.get(no, "")} for no, q in d["src"]]
-        state = "자료 없음" if not srcs else ("후보" if all(s["ok"] for s in srcs) else "확인 불가")
+        state = "미제출" if not srcs else ("미확정" if all(s["ok"] for s in srcs) else "확인 불가")
         order = "해당 없음"
         if d["id"] in CM_CHAIN:
             order = "첫 노드" if prev is None else calc.link_order(prev["time"], d["time"])
@@ -122,7 +122,7 @@ def _causemap(c):
                       "none_note": "올라온 자료 6개 안에 없음" if not srcs else ""})
     return {"branches": CM_BRANCHES, "nodes": nodes,
             "notice": "자료로 정리한 연결이며 책임 판단이 아닙니다.",
-            "note": "노드 상태: 후보는 사람이 확인하기 전, 자료 없음은 뒷받침 자료가 올라오지 않은 상태(0이 아님). 순서 검사는 프로그램이 했습니다."}
+            "note": "노드 상태: 미확정은 사람이 확인하기 전, 미제출은 뒷받침 자료가 올라오지 않은 상태(0이 아님). 순서 검사는 프로그램이 했습니다."}
 
 @app.get("/api/cases/{case_id}/causemap")
 def causemap(case_id: str):

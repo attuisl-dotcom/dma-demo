@@ -13,8 +13,8 @@ const layout = (branch, n) => {
   return { chip: [500, 410], pos: ks.map(k => [500 + spread(n, k, 250), 530]) }
 }
 
-const shownState = (n, ok) => (n.state === '후보' && ok[n.id] ? '확정' : n.state)
-const stClass = s => ({ '확정': 'conf', '자료 없음': 'none', '확인 불가': 'none' }[s] || '')
+const shownState = (n, ok) => (n.state === '미확정' && ok[n.id] ? '확정' : n.state)
+const stClass = s => ({ '확정': 'conf', '미제출': 'none', '확인 불가': 'none' }[s] || '')
 const St = ({ t }) => <span className={'badge ' + stClass(t)}>{t}</span>
 
 function NodeDetail({ n, ok, setOk, goTimeline }) {
@@ -32,7 +32,7 @@ function NodeDetail({ n, ok, setOk, goTimeline }) {
           <td><span className={'badge ' + ({ '있음': 'conf', '없음': 'none' }[e.status] || '')}>{e.status}</span></td></tr>)}</tbody></table>}
       <p className="sub">앞 노드와의 순서(프로그램 검사): {n.order}</p>
       {n.tl_no && <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => goTimeline(n.tl_no)}>타임밴드 {n.tl_no}번 보기</button></p>}
-      {n.state === '후보' && !ok[n.id] && <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setOk({ ...ok, [n.id]: true })}>맞음</button>}
+      {n.state === '미확정' && !ok[n.id] && <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setOk({ ...ok, [n.id]: true })}>맞음</button>}
     </div>
   )
 }
@@ -55,7 +55,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
 
   return (
     <section className="card">
-      <div className="row"><h2>근인맵</h2><span><St t="후보" /></span></div>
+      <div className="row"><h2>근인맵</h2><span><St t="미확정" /></span></div>
       <p className="fixed" role="note">{cm.notice}</p>
       <p className="sub">{cm.note} 가지의 위치·크기·색은 중요도나 비중을 뜻하지 않습니다.</p>
       <p>
@@ -74,7 +74,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
                 {byBranch.map(({ b, nodes }) => { const L = layout(b, nodes.length); return <g key={b}>
                   <line x1={C[0]} y1={C[1]} x2={L.chip[0]} y2={L.chip[1]} className="cmline" />
                   {!fold[b] && nodes.map((n, k) => <line key={n.id} x1={L.chip[0]} y1={L.chip[1]} x2={L.pos[k][0]} y2={L.pos[k][1]}
-                    className={'cmline' + lineCls(n) + (n.state === '자료 없음' ? ' faint' : '')} />)}</g> })}
+                    className={'cmline' + lineCls(n) + (n.state === '미제출' ? ' faint' : '')} />)}</g> })}
               </svg>
               <div className="cmcenter" style={{ left: C[0] - 70, top: C[1] - 28 }}>사고(충돌)</div>
               {byBranch.map(({ b, nodes }) => { const L = layout(b, nodes.length); return <div key={b}>
@@ -87,7 +87,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 후보, 회색 빈 칸은 자료 없음입니다.</p>
+        <p className="sub">노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 

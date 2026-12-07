@@ -1,13 +1,13 @@
 import { Fragment } from 'react'
 
 const won = n => Number(n).toLocaleString('ko-KR') + '원'
-const B = ({ t }) => <span className={'badge ' + ({ '확정': 'conf', '있음': 'conf', '불일치': 'diff', '없음': 'none', '자료 없음': 'none', '미제출': 'none' }[t] || '')}>{t}</span>
+const B = ({ t }) => <span className={'badge ' + ({ '확정': 'conf', '있음': 'conf', '불일치': 'diff', '없음': 'none', '미제출': 'none' }[t] || '')}>{t}</span>
 
 // 사건 공유: 변호사·손해사정인이 읽기만 하는 화면의 시연판.
 // 이 화면은 지금 이 브라우저에서 [맞음]을 누른 상태를 그대로 보여준다. 고치는 버튼은 없다.
 export default function Share({ d, tl, cm, tlOk, cmOk, aiRatio, aiRatioOk, chk }) {
   const tlRows = tl ? tl.items.map(i => ({ ...i, st: tlOk[i.no] ? '확정' : '미확정' })) : []
-  const cmRows = cm ? cm.nodes.map(n => ({ ...n, st: n.state === '후보' && cmOk[n.id] ? '확정' : n.state === '후보' ? '미확정' : n.state })) : []
+  const cmRows = cm ? cm.nodes.map(n => ({ ...n, st: n.state === '미확정' && cmOk[n.id] ? '확정' : n.state })) : []
   const nConf = tlRows.filter(r => r.st === '확정').length + cmRows.filter(r => r.st === '확정').length + (aiRatioOk ? 1 : 0)
   const nOpen = tlRows.filter(r => r.st === '미확정').length + cmRows.filter(r => r.st === '미확정').length + (aiRatio && aiRatio.candidate && !aiRatioOk ? 1 : 0)
   const miss = chk ? chk.rows.filter(r => r.status === '없음') : []
