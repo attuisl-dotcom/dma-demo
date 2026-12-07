@@ -5,8 +5,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from . import calc
 from .ratio_data import find_ratio
+from . import llm
 from .repo import get_case
-from .demo_data import EVIDENCE_MAP
+from .demo_data import EVIDENCE_MAP, DOC_TEXTS
 from .types_data import TYPES, EVIDENCE, FRAGILE, WHERE
 
 app = FastAPI(title="DMA 대시보드 (가상-001 시연)")
@@ -77,6 +78,37 @@ def ratio(case_id: str):
         raise HTTPException(404, "이 사건의 추정 비율 유형이 아직 없습니다")
     return {**r, "label": "추정", "status": "미확정",
             "note": "기준표의 기본 비율입니다. 수정요소는 반영하지 않았습니다. 사건의 결과를 예측하지 않습니다. 최종 판단은 변호사 또는 당사자가 합니다."}
+
+@app.get("/api/ai/ping")
+def ai_ping():
+    """OpenAI 키 시험. 사건 자료를 보내지 않고, 키 값도 돌려주지 않는다."""
+    try:
+        return llm.check_key()
+    except llm.LlmNotConfigured as e:
+        raise HTTPException(503, str(e))
+
+class ReadReq(BaseModel):
+    doc_no: str
+
+@app.post("/api/cases/{case_id}/ai/read")
+def ai_read(case_id: str, body: ReadReq):
+    c = get_case(case_id)
+    if not c:
+        raise HTTPException(404, "사건이 없습니다")
+    doc = next((d for d in c["documents"] if d["no"] == body.doc_no), None)
+    text = DOC_TEXTS.get(body.doc_no) if case_id == "가상-001" else None
+    if not doc or not text:
+        raise HTTPException(404, "이 자료는 아직 글로 읽을 수 없습니다(시험은 01, 03번만)")
+    try:
+        res = llm.read_document(text)
+    except llm.LlmNotConfigured as e:
+        raise HTTPException(503, str(e))
+    except llm.LlmError as e:
+        raise HTTPException(502, str(e))
+    source = f"{doc['no']} {doc['name']}"
+    return {"doc": source, "model": res["model"], "status": "미확정",
+            "items": [{**i, "source": source} for i in res["items"]], "rejected": res["rejected"],
+            "note": "AI가 읽은 초안입니다. 원문 인용이 없는 항목은 서버가 버렸습니다. 사람이 [맞음]을 눌러야 확정됩니다. 날짜·금액 계산은 프로그램이 합니다."}
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.exists():

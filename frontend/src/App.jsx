@@ -12,6 +12,17 @@ export default function App() {
   const [err, setErr] = useState('')
   const [ratio, setRatio] = useState(null)
   const [ratioOk, setRatioOk] = useState(false)
+  const [readDoc, setReadDoc] = useState('01')
+  const [readRes, setReadRes] = useState(null)
+  const [readBusy, setReadBusy] = useState(false)
+  const [readErr, setReadErr] = useState('')
+  const [okItems, setOkItems] = useState({})
+  const aiRead = () => {
+    setReadBusy(true); setReadErr(''); setReadRes(null); setOkItems({})
+    fetch(`/api/cases/${CASE}/ai/read`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc_no: readDoc }) })
+      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.detail || '실패'); return j })
+      .then(setReadRes).catch(e => setReadErr(e.message)).finally(() => setReadBusy(false))
+  }
 
   useEffect(() => {
     Promise.all([
@@ -66,6 +77,19 @@ export default function App() {
           <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
           <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음)</td></tr></tbody></table>
         <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>
+
+      <section className="card"><div className="row"><h2>AI로 읽기 (시험)</h2><Badge t="미확정" /></div>
+        <p className="sub">가상 자료만 읽습니다. AI는 글에 적힌 것만 뽑고, 원문 인용이 없는 항목은 서버가 버립니다. 사람이 [맞음]을 눌러야 확정됩니다.</p>
+        <p><select value={readDoc} onChange={e => setReadDoc(e.target.value)}><option value="01">01 갑 사고경위 진술서</option><option value="03">03 정비업소 수리 견적서</option></select>{' '}
+          <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiRead} disabled={readBusy}>{readBusy ? '읽는 중…' : 'AI로 읽기'}</button></p>
+        {readErr && <p className="warn">{readErr}</p>}
+        {readRes && <>
+          <p className="sub">자료: {readRes.doc} · 모델: {readRes.model} · 버린 항목 {readRes.rejected}개</p>
+          <table><thead><tr><th>종류</th><th>뽑은 값</th><th>원문 인용</th><th>상태</th></tr></thead><tbody>
+            {readRes.items.map((i, n) => <tr key={n}><td>{i.kind}</td><td><strong>{i.value}</strong></td><td className="sub">“{i.quote}”<div>출처: {i.source}</div></td>
+              <td>{okItems[n] ? <Badge t="있음" /> : <><Badge t="미확정" /> <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setOkItems({ ...okItems, [n]: true })}>맞음</button></>}</td></tr>)}</tbody></table>
+          <p className="sub">{readRes.note}</p></>}
+      </section>
 
       {ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{ratioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {ratioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
         <p className="big">갑 {ratio.gap} : 을 {ratio.eul}</p>
