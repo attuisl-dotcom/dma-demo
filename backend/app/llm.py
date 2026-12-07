@@ -76,3 +76,57 @@ def read_document(text: str) -> dict:
         else:
             rejected += 1
     return {"items": ok, "rejected": rejected, "model": MODEL}
+
+
+def propose_types(text: str, types: list) -> dict:
+    """A2 유형 제안. 글 자료를 읽고 사고 유형 후보를 최대 3개 제안한다(순서일 뿐 점수·확률 아님).
+    후보마다 글에서 그대로 복사한 원문 인용을 요구한다. 유형 번호가 목록에 없거나 인용이 원문에 없으면 서버가 버린다.
+    누구의 잘못인지, 결과가 어떻게 될지는 판단하지 않는다. 확정은 사람이 한다."""
+    key = os.getenv("LLM_API_KEY")
+    if not key:
+        raise LlmNotConfigured("LLM_API_KEY가 없습니다.")
+    listing = "\n".join(f"{t[0]} {t[1]} (다툼의 중심: {t[2]})" for t in types)
+    system = (
+        "너는 분쟁 자료를 정리하는 도우미다. 아래 사고 유형 목록 중에서, 주어진 글의 내용과 맞아 보이는 유형 후보를 최대 3개 고른다. "
+        "목록에 없는 유형은 쓰지 않는다. 누구의 잘못인지, 이길지 질지, 과실 비율은 판단하지 않는다. 글에 없는 사실은 쓰지 않는다. "
+        '반드시 JSON 한 개로만 답한다: {"candidates":[{"type_id":"목록의 유형 번호","reason":"글의 어떤 내용 때문에 이 유형 후보인지 한 문장. 글쓴이의 주장은 사실처럼 단정하지 말고 글에는 ~라고 적혀 있다 형태로만 쓴다. 누가 잘못했는지는 쓰지 않는다","quote":"글에서 그대로 복사한 원문"}]}. '
+        "quote는 글에 있는 문장 조각을 한 글자도 바꾸지 말고 그대로 복사한다. 가장 맞아 보이는 것부터 순서대로 적는다.\n\n사고 유형 목록:\n" + listing
+    )
+    try:
+        r = httpx.post(f"{OPENAI_BASE}/chat/completions",
+                       headers={"Authorization": f"Bearer {key}"},
+                       json={"model": MODEL, "response_format": {"type": "json_object"},
+                             "messages": [{"role": "system", "content": system},
+                                          {"role": "user", "content": text}]},
+                       timeout=60)
+    except httpx.HTTPError as e:
+        raise LlmError(f"OpenAI에 연결하지 못했습니다: {type(e).__name__}")
+    if r.status_code != 200:
+        raise LlmError(f"OpenAI 호출 실패(상태 코드 {r.status_code})")
+    try:
+        raw = json.loads(r.json()["choices"][0]["message"]["content"]).get("candidates", [])
+    except (KeyError, ValueError, TypeError):
+        raise LlmError("AI 답을 읽지 못했습니다.")
+    names = {t[0]: t[1] for t in types}
+    src = _norm(text)
+    ok, rejected, seen, rejected_items = [], 0, set(), []
+    for it in raw:
+        tid, reason, quote = (it.get("type_id") or ""), (it.get("reason") or ""), (it.get("quote") or "")
+        why = None
+        if tid not in names:
+            why = "유형 번호가 목록에 없음"
+        elif tid in seen:
+            why = "같은 유형이 두 번 나옴"
+        elif not reason or not quote:
+            why = "이유 또는 원문 인용이 비어 있음"
+        elif _norm(quote) not in src:
+            why = "원문 인용이 자료 글에 그대로 없음"
+        elif len(ok) >= 3:
+            why = "후보가 3개를 넘음"
+        if why is None:
+            seen.add(tid)
+            ok.append({"type_id": tid, "type_name": names[tid], "reason": reason, "quote": quote})
+        else:
+            rejected += 1
+            rejected_items.append({"type_id": tid, "why": why, "quote": quote})
+    return {"candidates": ok, "rejected": rejected, "rejected_items": rejected_items, "model": MODEL}

@@ -17,6 +17,15 @@ export default function App() {
   const [readBusy, setReadBusy] = useState(false)
   const [readErr, setReadErr] = useState('')
   const [okItems, setOkItems] = useState({})
+  const [typeRes, setTypeRes] = useState(null)
+  const [typeBusy, setTypeBusy] = useState(false)
+  const [typeErr, setTypeErr] = useState('')
+  const aiType = () => {
+    setTypeBusy(true); setTypeErr(''); setTypeRes(null)
+    fetch(`/api/cases/${CASE}/ai/type`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc_no: '01' }) })
+      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.detail || '실패'); return j })
+      .then(setTypeRes).catch(e => setTypeErr(e.message)).finally(() => setTypeBusy(false))
+  }
   const aiRead = () => {
     setReadBusy(true); setReadErr(''); setReadRes(null); setOkItems({})
     fetch(`/api/cases/${CASE}/ai/read`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc_no: readDoc }) })
@@ -56,6 +65,17 @@ export default function App() {
 
       <section className="grid grid2">
         <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 후보만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
+          <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiType} disabled={typeBusy}>{typeBusy ? '제안 받는 중…' : 'AI 제안 받기'}</button></p>
+          {typeErr && <p className="warn">{typeErr}</p>}
+          {typeRes && <div className="card" style={{ borderStyle: 'dashed', marginBottom: 10 }}>
+            <p className="sub">AI 제안 (미확정) · 자료: {typeRes.doc} · 모델: {typeRes.model} · 버린 항목 {typeRes.rejected}개</p>
+            {typeRes.candidates.length === 0 && <p>맞는 후보를 찾지 못했습니다.</p>}
+            {(typeRes.rejected_items || []).map((r, n) => <p key={n} className="sub">버린 항목 {n + 1}: 유형 {r.type_id || '(없음)'} · 이유: {r.why} · AI가 쓴 인용: "{r.quote}"</p>)}
+            {typeRes.candidates.map((c, n) => <div key={c.type_id} style={{ marginBottom: 8 }}>
+              <strong>{n + 1}. {c.type_id} {c.type_name}</strong> <Badge t="미확정" />
+              <div>{c.reason}</div><div className="sub">“{c.quote}” · 출처: {c.source}</div>
+              <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => choose(c.type_id)}>이 후보 보기</button></div>)}
+            <p className="sub">{typeRes.note}</p></div>}
           <div role="radiogroup" aria-label="사고 유형">{types.map(t =>
             <button key={t.id} role="radio" aria-checked={pick === t.id} className="pick" onClick={() => choose(t.id)}>
               {t.id} {t.name} {t.id === '교통-01' && <Badge t="미확정" />}<div className="sub">다툼의 중심: {t.focus}</div></button>)}</div></div>
