@@ -20,7 +20,7 @@ export default function Share({ d, tl, cm, tlOk, cmOk, aiRatio, aiRatioOk, chk }
         시연판에는 초대 보내기와 로그인이 없고, 지금 이 화면에서 [맞음]을 누른 상태가 그대로 보입니다. 새로 고치면 [맞음]은 사라집니다.</p>
       <p className="fixed">법률 자문이 아닙니다. 판단은 변호사와 당사자가 합니다. 이 화면의 점수나 표시는 자료가 갖춰진 정도일 뿐 사건의 결과와 관계가 없습니다.</p>
 
-      <div className="card row"><div><div className="sub">사건</div><strong>사건 {d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong> · 올린 자료 {d.case.documents}개 · 원본 봉인</div></div>
+      <div className="card row"><div><div className="sub">사건</div><strong>사건 {d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong> · 사건 1건의 자료 {d.case.documents}개 · 원본 봉인</div></div>
         <div style={{ textAlign: 'right' }}><div>확정 <strong>{nConf}개</strong></div><div>미확정 <strong>{nOpen}개</strong></div></div></div>
 
       <h2>1. 연표</h2>

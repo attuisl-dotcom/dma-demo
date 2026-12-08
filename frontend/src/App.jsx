@@ -43,6 +43,8 @@ function CaseView({ CASE, list, onPickCase }) {
   const [cmOk, setCmOk] = useState({})
   const goTimeline = no => { setTlSel(no); setTab('타임밴드') }
   const goNode = id => { setCmSel(id); setTab('근인맵') }
+  const [seal, setSeal] = useState(null)
+  useEffect(() => { fetch(`/api/cases/${CASE}/seal`).then(r => r.json()).then(setSeal).catch(() => setSeal({ rows: [], note: '해시를 불러오지 못했습니다.' })) }, [CASE])
   const [typeRes, setTypeRes] = useState(null)
   const [typeBusy, setTypeBusy] = useState(false)
   const [typeErr, setTypeErr] = useState('')
@@ -104,7 +106,7 @@ function CaseView({ CASE, list, onPickCase }) {
           <button key={c.id} role="radio" aria-checked={c.id === CASE} className="pick" onClick={() => c.id !== CASE && onPickCase(c.id)}>
             <strong>사건 {c.id}</strong> {c.title} <span className="sub">· 사고일 {c.accident_date}</span></button>)}</div></section>
       <div className="card row"><div><div className="sub">사건</div><strong>{d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong></div></div>
-        <div style={{ textAlign: 'right' }}>올린 자료 <strong>{d.case.documents}개</strong> · 원본 봉인</div></div>
+        <div style={{ textAlign: 'right' }}>사건 1건의 자료 <strong>{d.case.documents}개</strong> · 원본 봉인(자료 탭에서 해시 보기)</div></div>
 
       <section><h2>확인할 곳 {d.checks.length}개</h2>
         <div className="grid">{d.checks.map(c => <div className="card" key={c.title}>
@@ -149,6 +151,11 @@ function CaseView({ CASE, list, onPickCase }) {
           <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
           <tr><td className="warn">차이</td><td className="n warn">{won(Math.abs(d.calc.diff))} ({d.calc.diff_text})</td></tr></tbody></table>
         <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>}
+
+      {tab === '자료' && <section className="card"><h2>원본 봉인 (해시)</h2>
+        <p className="sub">{seal ? seal.note : '불러오는 중…'}</p>
+        {seal && <table><thead><tr><th>자료</th><th>해시(SHA-256)</th></tr></thead><tbody>{seal.rows.map(r => <tr key={r.no}><td>{r.no} {r.name}</td><td className="sub" style={{ wordBreak: 'break-all' }}>{r.hash ? r.hash : r.note}</td></tr>)}</tbody></table>}
+      </section>}
 
       {tab === '자료' && <section className="card"><div className="row"><h2>AI로 읽기 (시험)</h2><Badge t="미확정" /></div>
         <p className="sub">가상 자료만 읽습니다. AI는 글에 적힌 것만 뽑고, 원문 인용이 없는 항목은 서버가 버립니다. 사람이 [맞음]을 눌러야 확정됩니다.</p>

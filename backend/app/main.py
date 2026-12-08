@@ -143,6 +143,23 @@ def causemap(case_id: str):
         raise HTTPException(404, "사건이 없습니다")
     return _causemap(c)
 
+@app.get("/api/cases/{case_id}/seal")
+def seal(case_id: str):
+    import hashlib
+    c = get_case(case_id)
+    if not c:
+        raise HTTPException(404, "사건 없음")
+    rows = []
+    for d in c["documents"]:
+        t = c.get("doc_texts", {}).get(d["no"])
+        if d["no"] == "06":
+            rows.append({"no": d["no"], "name": d["name"], "hash": None, "note": "봉인 기록 문서입니다(해시를 만드는 자료가 아님)."})
+        elif t is None:
+            rows.append({"no": d["no"], "name": d["name"], "hash": None, "note": "시연 자료에 원본 파일이 없어 해시를 만들지 않았습니다(미제출)."})
+        else:
+            rows.append({"no": d["no"], "name": d["name"], "hash": hashlib.sha256(t.encode("utf-8")).hexdigest(), "note": "프로그램이 계산한 SHA-256입니다."})
+    return {"rows": rows, "note": "시연용입니다. 실제 서비스는 올린 파일 원본의 해시를 만들고 변경 이력을 남깁니다(미구현)."}
+
 @app.get("/api/cases/{case_id}/timeline")
 def timeline(case_id: str):
     """타임밴드 항목과 간격. 간격(분·일)은 calc.py가 계산한다. 항목은 모두 사람 확인 전(미확정)."""
