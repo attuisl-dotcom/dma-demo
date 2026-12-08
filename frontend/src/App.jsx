@@ -116,7 +116,7 @@ function CaseView({ CASE, list, onPickCase }) {
 
       {tab === '사고 유형 확인' && <>
       <section className="grid grid2">
-        <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 사고 유형만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
+        <div className="card"><h2>사고 유형 고르기</h2><p className="sub">그 사건의 분류 정하기</p><p className="sub">AI는 사고 유형만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
           <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiType} disabled={typeBusy}>{typeBusy ? '제안 받는 중…' : 'AI 제안 받기'}</button></p>
           {typeErr && <p className="warn">{typeErr}</p>}
           {typeRes && <div className="card" style={{ borderStyle: 'dashed', marginBottom: 10 }}>
