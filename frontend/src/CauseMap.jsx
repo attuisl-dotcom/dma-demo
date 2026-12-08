@@ -13,8 +13,8 @@ const layout = (branch, n) => {
   return { chip: [500, 450], pos: ks.map(k => [500 + spread(n, k, 250), 530]) }
 }
 
-// 가운데 그림: 갑·을 차의 머리 방향(진북에서 시계 방향). 값은 진술서 01에 적힌 방향(갑 북쪽 직진, 을 남동쪽)을 각도로 옮긴 것이다. 각도 변환은 시연 가정이다.
-const HEAD = [{ n: '갑', a: 0, x: 468, y: 372 }, { n: '을', a: 135, x: 534, y: 330 }]
+// 가운데 그림: 갑·을 차의 머리 방향(진북에서 시계 방향). 값은 진술서 01에 적힌 방향(갑 서쪽 직진, 을 북서쪽 좌회전)을 각도로 옮긴 것이다. 각도 변환은 시연 가정이다.
+const HEAD = [{ n: '갑', a: 270, x: 535, y: 345, lx: 535, ly: 322 }, { n: '을', a: 300, x: 524, y: 387, lx: 548, ly: 424 }]
 const Compass = ({ c }) => (
   <g transform={`translate(${c[0]} ${c[1]}) scale(0.95) translate(-500 -350)`}>
     <circle cx="500" cy="350" r="105" fill="#06236B" />
@@ -30,7 +30,7 @@ const Compass = ({ c }) => (
         <rect x="-9" y="-18" width="18" height="36" rx="4" fill="#fff" stroke="#111827" strokeWidth="1.5" />
         <line x1="0" y1="-18" x2="0" y2="-46" stroke="#fff" strokeWidth="3" />
         <polygon points="0,-54 -7,-42 7,-42" fill="#fff" /></g>
-      <text x={h.n === '갑' ? h.x : h.x + 14} y={(h.n === '갑' ? h.y + 36 : h.y + 52) + 4} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff"
+      <text x={h.lx} y={h.ly} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff"
         stroke="#06236B" strokeWidth="3" paintOrder="stroke">{h.n} {h.a}°</text></g>)}
   </g>
 )
@@ -154,7 +154,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">그림 가운데의 갑·을 차 방향(갑 0°, 을 135°)은 진술서 01에 적힌 방향(갑 북쪽 직진, 을 남동쪽)을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
+        <p className="sub">그림 가운데의 갑·을 차 방향(갑 270°, 을 300°)은 진술서 01에 적힌 방향(갑 서쪽 직진, 을 북서쪽 좌회전)을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 

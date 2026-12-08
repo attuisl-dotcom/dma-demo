@@ -93,8 +93,8 @@ def _causemap(c):
     defs = [
         dict(id="N-01", branch="사고 전", label="갑이 직진 신호(녹색)를 보고 직진 중이었다고 진술", time=t_acc, shown=shown, tl_no=2,
              said_by="갑 진술", ev=["E24"], src=[("01", "직진 신호(녹색)를 보고 직진하던 중")]),
-        dict(id="N-02", branch="직접 행위", label="맞은편에서 좌회전하던 을의 SUV와 부딪혔다고 진술", time=t_acc, shown=shown, tl_no=2,
-             said_by="갑 진술", ev=["E24", "E01"], src=[("01", "맞은편에서 좌회전하던 을의 SUV와 부딪혔습니다")]),
+        dict(id="N-02", branch="직접 행위", label="측면 도로에서 좌회전하던 을의 SUV와 부딪혔다고 진술", time=t_acc, shown=shown, tl_no=2,
+             said_by="갑 진술", ev=["E24", "E01"], src=[("01", "측면 도로에서 좌회전하던 을의 SUV와 부딪혔습니다")]),
         dict(id="N-03", branch="직접 행위", label="을의 차가 좌회전 신호가 아닌 상태로 진입했다고 갑이 진술", time=t_acc, shown=shown, tl_no=2,
              said_by="갑 진술", ev=["E24", "E22", "E06"], src=[("01", "을의 차는 좌회전 신호가 아닌 상태로 진입했습니다")]),
         dict(id="N-04", branch="직접 행위", label="을의 진술과 을 쪽 자료", time=None, shown="시각 미상", tl_no=None,

@@ -8,15 +8,15 @@ SOURCE_NAME = "손해보험협회 「자동차사고 과실비율 인정기준�
 
 # 포털 유형 번호 -> 기준표 내용
 RATIO_TABLE = {
-    "차2-2": {
-        "situation": "직진 대 좌회전 사고(상대차량이 맞은편에서 진입): A 녹색 직진 / B 신호위반 좌회전",
-        "a": "직진", "b": "좌회전", "ratio_a": 0, "ratio_b": 100, "page": 166,
+    "차3-6": {
+        "situation": "직진 대 좌회전 사고(상대차량이 측면 방향에서 진입): A 녹색 직진 / B 적색 신호위반 좌회전",
+        "a": "직진", "b": "좌회전", "ratio_a": 0, "ratio_b": 100, "page": 198,
     },
 }
 
 # 사건 -> 포털 유형 번호. 가상-001은 대표님이 2026-12-07 시연용으로 정했다.
 # (갑 녹색 직진, 을 SUV 신호위반 좌회전, A=갑, B=을)
-CASE_TYPE_NO = {"가상-001": {"type_no": "차2-2", "gap_is": "a"}}
+CASE_TYPE_NO = {"가상-001": {"type_no": "차3-6", "gap_is": "a"}}
 
 def find_ratio(case_id: str):
     m = CASE_TYPE_NO.get(case_id)
