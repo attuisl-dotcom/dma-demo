@@ -2,16 +2,28 @@ import { Fragment, useEffect, useState } from 'react'
 import CauseMap from './CauseMap.jsx'
 import Bang from './Bang.jsx'
 import Share from './Share.jsx'
-const CASE = '가상-001'
 const won = n => n.toLocaleString('ko-KR') + '원'
 const TABS = ['대시보드', '자료', '유형 확인', '타임밴드', '계산표·추정 손해액', '근인맵', '사건 공유', '마방']
 const NOT_BUILT = []
 const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '확정': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
 
 export default function App() {
+  const [list, setList] = useState(null)
+  const [caseId, setCaseId] = useState('가상-001')
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    fetch('/api/cases').then(r => r.json()).then(j => setList(j.cases))
+      .catch(() => setErr('서버(FastAPI)에 연결하지 못했습니다. 백엔드를 먼저 켜 주십시오.'))
+  }, [])
+  if (err) return <main><p className="warn">{err}</p></main>
+  if (!list) return <main><p>불러오는 중…</p></main>
+  return <CaseView key={caseId} CASE={caseId} list={list} onPickCase={setCaseId} />
+}
+
+function CaseView({ CASE, list, onPickCase }) {
   const [d, setD] = useState(null)
   const [types, setTypes] = useState([])
-  const [pick, setPick] = useState('교통-01')
+  const [pick, setPick] = useState('')
   const [chk, setChk] = useState(null)
   const [confirmed, setConfirmed] = useState('')
   const [err, setErr] = useState('')
@@ -64,9 +76,9 @@ export default function App() {
       fetch(`/api/cases/${CASE}/ratio`).then(r => r.ok ? r.json() : null),
       fetch(`/api/cases/${CASE}/timeline`).then(r => r.ok ? r.json() : null),
       fetch(`/api/cases/${CASE}/causemap`).then(r => r.ok ? r.json() : null),
-    ]).then(([dash, ty, rt, tline, cmap]) => { setD(dash); setTypes(ty); setChk(dash.default_type); setRatio(rt); setTl(tline); setCm(cmap) })
+    ]).then(([dash, ty, rt, tline, cmap]) => { setD(dash); setTypes(ty); setChk(dash.default_type); setPick(dash.default_type.type.id); setRatio(rt); setTl(tline); setCm(cmap) })
       .catch(() => setErr('서버(FastAPI)에 연결하지 못했습니다. 백엔드를 먼저 켜 주십시오.'))
-  }, [])
+  }, [CASE])
 
   const choose = id => {
     setPick(id)
@@ -81,11 +93,16 @@ export default function App() {
   const need = chk ? chk.rows.filter(r => r.status === '확인 필요').length : 0
   return (<>
     <div className="notice">{d.notice}</div>
-    <header><h1>DMA 대시보드 · {d.case.id} {d.case.title}</h1><span><span className="demo">가상사건 시연</span> <Badge t="미확정" /> {d.status}</span></header>
+    <header><h1>DMA 대시보드 · 사건 {d.case.id} {d.case.title}</h1><span><span className="demo">가상사건 시연</span> <Badge t="미확정" /> {d.status}</span></header>
     <nav className="tabs" role="tablist" aria-label="화면 탭">{TABS.map(t =>
       <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
       {tab === '대시보드' && <>
+      <section className="card" style={{ marginBottom: 12 }}><h2>사건 목록 (가상 사건 {list.length}건)</h2>
+        <p className="sub">사건을 누르면 모든 탭이 그 사건으로 바뀝니다. 사건 번호와 사고 유형 번호(교통-02 등)는 같은 번호 체계입니다. 실제 사건 자료가 아닙니다.</p>
+        <div role="radiogroup" aria-label="사건 목록">{list.map(c =>
+          <button key={c.id} role="radio" aria-checked={c.id === CASE} className="pick" onClick={() => c.id !== CASE && onPickCase(c.id)}>
+            <strong>사건 {c.id}</strong> {c.title} <span className="sub">· 사고일 {c.accident_date}</span></button>)}</div></section>
       <div className="card row"><div><div className="sub">사건</div><strong>{d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong></div></div>
         <div style={{ textAlign: 'right' }}>올린 자료 <strong>{d.case.documents}개</strong> · 원본 봉인</div></div>
 
@@ -111,9 +128,9 @@ export default function App() {
             <p className="sub">{typeRes.note}</p></div>}
           <div role="radiogroup" aria-label="사고 유형">{types.map(t =>
             <button key={t.id} role="radio" aria-checked={pick === t.id} className="pick" onClick={() => choose(t.id)}>
-              {t.id} {t.name} {t.id === '교통-01' && <Badge t="미확정" />}<div className="sub">다툼의 중심: {t.focus}</div></button>)}</div></div>
+              {t.id} {t.name} {t.id === d.default_type.type.id && <Badge t="미확정" />}<div className="sub">다툼의 중심: {t.focus}</div></button>)}</div></div>
         <div className="card">{chk && <>
-          <h2>{chk.type.id} {chk.type.name} · 핵심 증빙</h2>
+          <h2>유형 {chk.type.id} {chk.type.name} · 핵심 증빙</h2>
           <p className="fixed">핵심 증빙 {chk.total}개 중 {chk.have}개 있음</p>
           <table><thead><tr><th>핵심 증빙</th><th>상태</th><th>받는 곳</th></tr></thead><tbody>
             {chk.rows.map(r => <tr key={r.no}><td><strong>{r.no}</strong> {r.name}{r.fragile && <span className="warn"> ⚠ 사라질 위험</span>}{r.source && <div className="sub">{r.source}</div>}</td>
@@ -129,7 +146,7 @@ export default function App() {
         <table><tbody>{d.calc.items.map(i => <tr key={i.name}><td>{i.name}</td><td className="n">{won(i.amount)}</td></tr>)}
           <tr><td>문서 합계란</td><td className="n">{won(d.calc.doc_total)}</td></tr>
           <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
-          <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음)</td></tr></tbody></table>
+          <tr><td className="warn">차이</td><td className="n warn">{won(Math.abs(d.calc.diff))} ({d.calc.diff_text})</td></tr></tbody></table>
         <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p></section>}
 
       {tab === '자료' && <section className="card"><div className="row"><h2>AI로 읽기 (시험)</h2><Badge t="미확정" /></div>

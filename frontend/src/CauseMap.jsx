@@ -13,9 +13,8 @@ const layout = (branch, n) => {
   return { chip: [500, 450], pos: ks.map(k => [500 + spread(n, k, 250), 530]) }
 }
 
-// 가운데 그림: 갑·을 차의 머리 방향(진북에서 시계 방향). 값은 진술서 01에 적힌 방향(갑 서쪽 직진, 을 북서쪽 좌회전)을 각도로 옮긴 것이다. 각도 변환은 시연 가정이다.
-const HEAD = [{ n: '갑', a: 270, x: 535, y: 345, lx: 535, ly: 322 }, { n: '을', a: 300, x: 524, y: 387, lx: 548, ly: 424 }]
-const Compass = ({ c }) => (
+// 가운데 그림: 갑·을 차의 머리 방향(진북에서 시계 방향). 값은 사건 자료(서버)가 주며, 진술서 01에 적힌 방향을 각도로 옮긴 것이다. 각도 변환은 시연 가정이다.
+const Compass = ({ c, HEAD }) => (
   <g transform={`translate(${c[0]} ${c[1]}) scale(0.95) translate(-500 -350)`}>
     <circle cx="500" cy="350" r="105" fill="#06236B" />
     <circle cx="500" cy="350" r="92" fill="none" stroke="#C9DBF5" strokeWidth="1" strokeDasharray="3 4" />
@@ -142,7 +141,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
                   <line x1={C[0]} y1={C[1]} x2={L.chip[0]} y2={L.chip[1]} className="cmline" />
                   {!fold[b] && nodes.map((n, k) => <line key={n.id} x1={L.chip[0]} y1={L.chip[1]} x2={L.pos[k][0]} y2={L.pos[k][1]}
                     className={'cmline' + lineCls(n) + (n.state === '미제출' ? ' faint' : '')} />)}</g> })}
-                <Compass c={C} />
+                <Compass c={C} HEAD={cm.heads || []} />
               </svg>
               {byBranch.map(({ b, nodes }) => { const L = layout(b, nodes.length); return <div key={b}>
                 <button className="cmchip" style={{ left: L.chip[0] - 60, top: L.chip[1] - 16 }} aria-expanded={!fold[b]}
@@ -154,7 +153,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">그림 가운데의 갑·을 차 방향(갑 270°, 을 300°)은 진술서 01에 적힌 방향(갑 서쪽 직진, 을 북서쪽 좌회전)을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
+        <p className="sub">그림 가운데의 갑·을 차 방향({cm.heads_text})은 진술서 01에 적힌 방향({cm.heads_basis})을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 

@@ -20,7 +20,7 @@ export default function Share({ d, tl, cm, tlOk, cmOk, aiRatio, aiRatioOk, chk }
         시연판에는 초대 보내기와 로그인이 없고, 지금 이 화면에서 [맞음]을 누른 상태가 그대로 보입니다. 새로 고치면 [맞음]은 사라집니다.</p>
       <p className="fixed">법률 자문이 아닙니다. 판단은 변호사와 당사자가 합니다. 이 화면의 점수나 표시는 자료가 갖춰진 정도일 뿐 사건의 결과와 관계가 없습니다.</p>
 
-      <div className="card row"><div><div className="sub">사건</div><strong>{d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong> · 올린 자료 {d.case.documents}개 · 원본 봉인</div></div>
+      <div className="card row"><div><div className="sub">사건</div><strong>사건 {d.case.id} {d.case.title}</strong><div>사고일 <strong>{d.case.accident_date}</strong> · 올린 자료 {d.case.documents}개 · 원본 봉인</div></div>
         <div style={{ textAlign: 'right' }}><div>확정 <strong>{nConf}개</strong></div><div>미확정 <strong>{nOpen}개</strong></div></div></div>
 
       <h2>1. 연표</h2>
@@ -44,7 +44,7 @@ export default function Share({ d, tl, cm, tlOk, cmOk, aiRatio, aiRatioOk, chk }
       <table><tbody>
         <tr><td>문서 합계란</td><td className="n">{won(d.calc.doc_total)}</td></tr>
         <tr><td className="fixed">프로그램 재계산</td><td className="n fixed">{won(d.calc.recount)}</td></tr>
-        <tr><td className="warn">차이</td><td className="n warn">{won(d.calc.diff)} (문서가 많음) <B t="불일치" /></td></tr></tbody></table>
+        <tr><td className="warn">차이</td><td className="n warn">{won(Math.abs(d.calc.diff))} ({d.calc.diff_text}) {d.calc.diff !== 0 && <B t="불일치" />}</td></tr></tbody></table>
       <p className="sub">{d.calc.note} 제출된 서류로 뒷받침되는 금액의 합이며 인정액이 아닙니다.</p>
 
       <h2>4. 추정 비율</h2>
