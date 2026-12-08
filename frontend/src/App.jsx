@@ -3,7 +3,7 @@ import CauseMap from './CauseMap.jsx'
 import Bang from './Bang.jsx'
 import Share from './Share.jsx'
 const won = n => n.toLocaleString('ko-KR') + '원'
-const TABS = ['대시보드', '자료', '유형 확인', '타임밴드', '계산표·추정 손해액', '근인맵', '사건 공유', '마방']
+const TABS = ['대시보드', '자료', '사고 유형 확인', '타임밴드', '계산표·추정 손해액', '근인맵', '사건 공유', '마방']
 const NOT_BUILT = []
 const Badge = ({ t }) => <span className={'badge ' + ({ '불일치': 'diff', '미제출': 'none', '있음': 'conf', '확정': 'conf', '없음': 'none' }[t] || '')}>{t}</span>
 
@@ -114,32 +114,32 @@ function CaseView({ CASE, list, onPickCase }) {
           <div className="big">{c.headline}</div><div>{c.body}</div><div className="sub">출처: {c.source}</div></div>)}</div></section>
       </>}
 
-      {tab === '유형 확인' && <>
+      {tab === '사고 유형 확인' && <>
       <section className="grid grid2">
-        <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 후보만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
+        <div className="card"><h2>사고 유형 고르기</h2><p className="sub">AI는 사고 유형만 제안하고 확정하지 않습니다. 사람이 고릅니다.</p>
           <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiType} disabled={typeBusy}>{typeBusy ? '제안 받는 중…' : 'AI 제안 받기'}</button></p>
           {typeErr && <p className="warn">{typeErr}</p>}
           {typeRes && <div className="card" style={{ borderStyle: 'dashed', marginBottom: 10 }}>
             {typeRes.saved && <p className="warn">저장된 결과입니다. AI가 방금 한 것이 아니라 미리 만들어 둔 시연용 결과입니다.</p>}
             <p className="sub">AI 제안 (미확정) · 자료: {typeRes.doc} · 모델: {typeRes.model} · 버린 항목 {typeRes.rejected}개</p>
             {typeRes.candidates.length === 0 && <p>맞는 후보를 찾지 못했습니다.</p>}
-            {(typeRes.rejected_items || []).map((r, n) => <p key={n} className="sub">버린 항목 {n + 1}: 유형 {r.type_id || '(없음)'} · 이유: {r.why} · AI가 쓴 인용: "{r.quote}"</p>)}
+            {(typeRes.rejected_items || []).map((r, n) => <p key={n} className="sub">버린 항목 {n + 1}: {r.type_id || '(없음)'} · 이유: {r.why} · AI가 쓴 인용: "{r.quote}"</p>)}
             {typeRes.candidates.map((c, n) => <div key={c.type_id} style={{ marginBottom: 8 }}>
               <strong>{n + 1}. {c.type_id} {c.type_name}</strong> <Badge t="미확정" />
               <div>{c.reason}</div><div className="sub">“{c.quote}” · 출처: {c.source}</div>
-              <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => choose(c.type_id)}>이 후보 보기</button></div>)}
+              <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => choose(c.type_id)}>이 사고 유형 보기</button></div>)}
             <p className="sub">{typeRes.note}</p></div>}
           <div role="radiogroup" aria-label="사고 유형">{types.map(t =>
             <button key={t.id} role="radio" aria-checked={pick === t.id} className="pick" onClick={() => choose(t.id)}>
               {t.id} {t.name} {t.id === d.default_type.type.id && <Badge t="미확정" />}<div className="sub">다툼의 중심: {t.focus}</div></button>)}</div></div>
         <div className="card">{chk && <>
-          <h2>유형 {chk.type.id} {chk.type.name} · 핵심 증빙</h2>
+          <h2>{chk.type.id} {chk.type.name} · 핵심 증빙</h2>
           <p className="fixed">핵심 증빙 {chk.total}개 중 {chk.have}개 있음</p>
           <table><thead><tr><th>핵심 증빙</th><th>상태</th><th>받는 곳</th></tr></thead><tbody>
             {chk.rows.map(r => <tr key={r.no}><td><strong>{r.no}</strong> {r.name}{r.fragile && <span className="warn"> ⚠ 사라질 위험</span>}{r.source && <div className="sub">{r.source}</div>}</td>
               <td><Badge t={r.status} /></td><td className="sub">{r.where}</td></tr>)}</tbody></table>
           <p className="sub">핵심 표시는 기획서의 판단이며 기관이 요구한 목록이 아닙니다. 자료 충족도는 올린 자료의 정도일 뿐 사건의 결과와 관계가 없습니다.</p>
-          <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setConfirmed(chk.type.id)}>이 유형으로 확인</button>
+          <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setConfirmed(chk.type.id)}>이 사고 유형으로 확인</button>
           {shown && <p className="fixed" role="status">{shown.type.id} {shown.type.name}(으)로 확인했습니다. 자료 충족도: 핵심 증빙 {shown.total}개 중 {shown.have}개</p>}
         </>}</div>
       </section>
@@ -171,7 +171,7 @@ function CaseView({ CASE, list, onPickCase }) {
           <p className="sub">{readRes.note}</p></>}
       </section>}
 
-      {tab === '유형 확인' && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
+      {tab === '사고 유형 확인' && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
         <p className="sub">AI가 자료(01 진술서)와 기준표를 보고 비율 숫자를 제시합니다. 사람이 [맞음]을 눌러야 확정되고, 최종 판단은 변호사 또는 당사자가 합니다.</p>
         <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={askRatio} disabled={aiRatioBusy}>{aiRatioBusy ? '제시 받는 중…' : 'AI로 비율 제시'}</button></p>
         {aiRatioErr && <p className="warn">{aiRatioErr}</p>}

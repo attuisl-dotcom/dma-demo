@@ -283,7 +283,7 @@ def ai_type(case_id: str, body: TypeReq):
     source = f"{doc['no']} {doc['name']}"
     return {"doc": source, "model": res["model"], "status": "미확정", "saved": saved,
             "candidates": [{**i, "source": source} for i in res["candidates"]], "rejected": res["rejected"], "rejected_items": res.get("rejected_items", []),
-            "note": (saved_ai.TAG if saved else "") + "AI가 제안한 후보입니다. 순서는 점수나 확률이 아닙니다. 원문 인용이 없거나 목록에 없는 유형은 서버가 버렸습니다. 유형은 사람이 [이 유형으로 확인]을 눌러야 확정됩니다."}
+            "note": (saved_ai.TAG if saved else "") + "AI가 제안한 사고 유형입니다. 순서는 점수나 확률이 아닙니다. 원문 인용이 없거나 목록에 없는 유형은 서버가 버렸습니다. 유형은 사람이 [이 유형으로 확인]을 눌러야 확정됩니다."}
 
 @app.post("/api/cases/{case_id}/ai/ratio")
 def ai_ratio(case_id: str, body: TypeReq):

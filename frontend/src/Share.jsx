@@ -53,13 +53,13 @@ export default function Share({ d, tl, cm, tlOk, cmOk, aiRatio, aiRatioOk, chk }
         <div>{aiRatio.candidate.type_no} · {aiRatio.candidate.situation}</div>
         <div className="sub">자료 인용: “{aiRatio.candidate.quote}” · 출처: {aiRatio.doc} · 기준표: {aiRatio.source} 쪽 {aiRatio.candidate.page}</div>
         <div className="sub">AI가 제시한 추정입니다. 최종 판단은 변호사 또는 당사자가 합니다.</div></div>
-        : <p className="sub">아직 제시된 추정 비율이 없습니다. [유형 확인] 탭에서 [AI로 비율 제시]를 누르면 생깁니다.</p>}
+        : <p className="sub">아직 제시된 추정 비율이 없습니다. [사고 유형 확인] 탭에서 [AI로 비율 제시]를 누르면 생깁니다.</p>}
 
       <h2 style={{ marginTop: 14 }}>5. 빠진 자료</h2>
       {!chk ? <p className="sub">불러오는 중</p> : <>
         <p className="fixed">{chk.type.id} {chk.type.name} · 핵심 증빙 {chk.total}개 중 {chk.have}개 있음 (누락 {miss.length}개 · 확인 필요 {need.length}개)</p>
         <p className="sub">{miss.map(r => `${r.no} ${r.name}`).join(' · ') || '없음'}</p>
-        <p className="sub">유형은 사람이 [이 유형으로 확인]을 누르기 전에는 미확정입니다.</p></>}
+        <p className="sub">유형은 사람이 [이 사고 유형으로 확인]을 누르기 전에는 미확정입니다.</p></>}
     </section>
   )
 }
