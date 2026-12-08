@@ -8,10 +8,32 @@ const spread = (n, k, gap) => (k - (n - 1) / 2) * gap
 const layout = (branch, n) => {
   const ks = Array.from({ length: n }, (_, k) => k)
   if (branch === '사고 전') return { chip: [330, 320], pos: ks.map(k => [140, 320 + spread(n, k, 90)]) }
-  if (branch === '직접 행위') return { chip: [500, 230], pos: ks.map(k => [500 + spread(n, k, 250), 110]) }
+  if (branch === '직접 행위') return { chip: [500, 190], pos: ks.map(k => [500 + spread(n, k, 250), 110]) }
   if (branch === '충돌') return { chip: [670, 320], pos: ks.map(k => [860, 320 + spread(n, k, 90)]) }
-  return { chip: [500, 410], pos: ks.map(k => [500 + spread(n, k, 250), 530]) }
+  return { chip: [500, 450], pos: ks.map(k => [500 + spread(n, k, 250), 530]) }
 }
+
+// 가운데 그림: 갑·을 차의 머리 방향(진북에서 시계 방향). 값은 진술서 01에 적힌 방향(갑 북쪽 직진, 을 남동쪽)을 각도로 옮긴 것이다. 각도 변환은 시연 가정이다.
+const HEAD = [{ n: '갑', a: 0, x: 468, y: 372 }, { n: '을', a: 135, x: 534, y: 330 }]
+const Compass = ({ c }) => (
+  <g transform={`translate(${c[0]} ${c[1]}) scale(0.95) translate(-500 -350)`}>
+    <circle cx="500" cy="350" r="105" fill="#06236B" />
+    <circle cx="500" cy="350" r="92" fill="none" stroke="#C9DBF5" strokeWidth="1" strokeDasharray="3 4" />
+    <polygon points="500,232 492,248 508,248" fill="#fff" />
+    <text x="500" y="266" textAnchor="middle" fontSize="11" fill="#C9DBF5">진북</text>
+    <text x="578" y="354" fontSize="11" fill="#C9DBF5" textAnchor="end">90°</text>
+    <text x="422" y="354" fontSize="11" fill="#C9DBF5">270°</text>
+    <text x="500" y="445" textAnchor="middle" fontSize="14" fontWeight="700" fill="#fff">사고(충돌)</text>
+    {HEAD.map(h => <g key={h.n}>
+      <line x1={h.x} y1={h.y} x2={h.x} y2={h.y - 52} stroke="#C9DBF5" strokeWidth="1.2" strokeDasharray="2 3" />
+      <g transform={`translate(${h.x} ${h.y}) rotate(${h.a})`}>
+        <rect x="-9" y="-18" width="18" height="36" rx="4" fill="#fff" stroke="#111827" strokeWidth="1.5" />
+        <line x1="0" y1="-18" x2="0" y2="-46" stroke="#fff" strokeWidth="3" />
+        <polygon points="0,-54 -7,-42 7,-42" fill="#fff" /></g>
+      <text x={h.n === '갑' ? h.x : h.x + 14} y={(h.n === '갑' ? h.y + 36 : h.y + 52) + 4} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff"
+        stroke="#06236B" strokeWidth="3" paintOrder="stroke">{h.n} {h.a}°</text></g>)}
+  </g>
+)
 
 const shownState = (n, ok) => (n.state === '미확정' && ok[n.id] ? '확정' : n.state)
 const stClass = s => ({ '확정': 'conf', '미제출': 'none', '확인 불가': 'none' }[s] || '')
@@ -120,8 +142,8 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
                   <line x1={C[0]} y1={C[1]} x2={L.chip[0]} y2={L.chip[1]} className="cmline" />
                   {!fold[b] && nodes.map((n, k) => <line key={n.id} x1={L.chip[0]} y1={L.chip[1]} x2={L.pos[k][0]} y2={L.pos[k][1]}
                     className={'cmline' + lineCls(n) + (n.state === '미제출' ? ' faint' : '')} />)}</g> })}
+                <Compass c={C} />
               </svg>
-              <div className="cmcenter" style={{ left: C[0] - 70, top: C[1] - 28 }}>사고(충돌)</div>
               {byBranch.map(({ b, nodes }) => { const L = layout(b, nodes.length); return <div key={b}>
                 <button className="cmchip" style={{ left: L.chip[0] - 60, top: L.chip[1] - 16 }} aria-expanded={!fold[b]}
                   onClick={() => setFold({ ...fold, [b]: !fold[b] })}>{b} {fold[b] ? '▸' : '▾'} {nodes.length}</button>
@@ -132,7 +154,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
+        <p className="sub">그림 가운데의 갑·을 차 방향(갑 0°, 을 135°)은 진술서 01에 적힌 방향(갑 북쪽 직진, 을 남동쪽)을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 
