@@ -153,7 +153,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">그림 가운데의 갑·을 차 방향({cm.heads_text})은 진술서 01에 적힌 방향({cm.heads_basis})을 각도로 옮긴 값입니다. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
+        <p className="sub">그림 가운데의 차 방향{cm.heads_text ? `(${cm.heads_text})` : ''}: {cm.heads_basis}. 끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 

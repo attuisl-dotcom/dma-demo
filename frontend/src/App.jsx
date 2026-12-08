@@ -118,6 +118,7 @@ function CaseView({ CASE, list, onPickCase }) {
           <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiType} disabled={typeBusy}>{typeBusy ? '제안 받는 중…' : 'AI 제안 받기'}</button></p>
           {typeErr && <p className="warn">{typeErr}</p>}
           {typeRes && <div className="card" style={{ borderStyle: 'dashed', marginBottom: 10 }}>
+            {typeRes.saved && <p className="warn">저장된 결과입니다. AI가 방금 한 것이 아니라 미리 만들어 둔 시연용 결과입니다.</p>}
             <p className="sub">AI 제안 (미확정) · 자료: {typeRes.doc} · 모델: {typeRes.model} · 버린 항목 {typeRes.rejected}개</p>
             {typeRes.candidates.length === 0 && <p>맞는 후보를 찾지 못했습니다.</p>}
             {(typeRes.rejected_items || []).map((r, n) => <p key={n} className="sub">버린 항목 {n + 1}: 유형 {r.type_id || '(없음)'} · 이유: {r.why} · AI가 쓴 인용: "{r.quote}"</p>)}
@@ -155,6 +156,7 @@ function CaseView({ CASE, list, onPickCase }) {
           <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={aiRead} disabled={readBusy}>{readBusy ? '읽는 중…' : 'AI로 읽기'}</button></p>
         {readErr && <p className="warn">{readErr}</p>}
         {readRes && <>
+          {readRes.saved && <p className="warn">저장된 결과입니다. AI가 방금 한 것이 아니라 미리 만들어 둔 시연용 결과입니다.</p>}
           <p className="sub">자료: {readRes.doc} · 모델: {readRes.model} · 버린 항목 {readRes.rejected}개</p>
           <table><thead><tr><th>종류</th><th>뽑은 값</th><th>원문 인용</th><th>상태</th></tr></thead><tbody>
             {readRes.items.map((i, n) => <tr key={n}><td>{i.kind}</td><td><strong>{i.value}</strong></td><td className="sub">“{i.quote}”<div>출처: {i.source}</div></td>
@@ -162,13 +164,14 @@ function CaseView({ CASE, list, onPickCase }) {
           <p className="sub">{readRes.note}</p></>}
       </section>}
 
-      {tab === '유형 확인' && ratio && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
+      {tab === '유형 확인' && <section className="card"><div className="row"><h2>추정 비율</h2><span>{aiRatioOk ? <Badge t="있음" /> : <Badge t="미확정" />} {aiRatioOk ? '확정(사람 확인)' : '추정 · 미확정'}</span></div>
         <p className="sub">AI가 자료(01 진술서)와 기준표를 보고 비율 숫자를 제시합니다. 사람이 [맞음]을 눌러야 확정되고, 최종 판단은 변호사 또는 당사자가 합니다.</p>
         <p><button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={askRatio} disabled={aiRatioBusy}>{aiRatioBusy ? '제시 받는 중…' : 'AI로 비율 제시'}</button></p>
         {aiRatioErr && <p className="warn">{aiRatioErr}</p>}
         {aiRatio && <div className="card" style={{ borderStyle: aiRatioOk ? 'solid' : 'dashed' }}>
+          {aiRatio.saved && <p className="warn">저장된 결과입니다. AI가 방금 한 것이 아니라 미리 만들어 둔 시연용 결과입니다.</p>}
           <p className="sub">AI 제시 (미확정) · 자료: {aiRatio.doc} · 모델: {aiRatio.model}</p>
-          {!aiRatio.candidate && <p>서버가 이 제시를 버렸습니다. 이유: {aiRatio.why}</p>}
+          {!aiRatio.candidate && <p>비율을 제시하지 않았습니다. 이유: {aiRatio.why}</p>}
           {aiRatio.candidate && <>
             <p className="big">갑 {aiRatio.candidate.gap} : 을 {aiRatio.candidate.eul}</p>
             <p>{aiRatio.candidate.type_no} · {aiRatio.candidate.situation}</p>
@@ -181,7 +184,8 @@ function CaseView({ CASE, list, onPickCase }) {
             {!aiRatioOk && <button className="pick" style={{ width: 'auto', textAlign: 'center' }} onClick={() => setAiRatioOk(true)}>맞음</button>}
           </>}
           <p className="sub">{aiRatio.note}</p></div>}
-        <p className="sub">기준표 대조값(프로그램이 기준표에서 찾은 값): 갑 {ratio.gap} : 을 {ratio.eul} · {ratio.type_no} · {ratio.source} 쪽 {ratio.page}</p>
+        {ratio ? <p className="sub">기준표 대조값(프로그램이 기준표에서 찾은 값): 갑 {ratio.gap} : 을 {ratio.eul} · {ratio.type_no} · {ratio.source} 쪽 {ratio.page}</p>
+          : <p className="sub">기준표 대조값: 이 사건의 기준표 유형은 아직 확인하지 못했습니다(미확인).</p>}
       </section>}
 
       {tab === '타임밴드' && <section className="card"><div className="row"><h2>타임밴드 (연표 상세)</h2><Badge t="미확정" /></div>
