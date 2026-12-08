@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const W = 1000, H = 640, C = [500, 320], BW = 190, BH = 72
 const spread = (n, k, gap) => (k - (n - 1) / 2) * gap
@@ -49,6 +49,50 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
     setZ0(v); setZ(v)
   }, [view])
 
+  // 끌어서 움직이기, 두 손가락이나 휠로 크기 조절. 휠만 굴려도 확대·축소한다. 확대·축소는 가리킨 지점이 제자리에 있도록 한다.
+  const zr = useRef(z); zr.current = z
+  const pend = useRef(null), ptrs = useRef(new Map()), pinch = useRef(0), moved = useRef(false), dragged = useRef(false)
+  const clampZ = v => Math.max(0.3, Math.min(3, +v.toFixed(3)))
+  const zoomAt = (f, px, py) => {
+    const w = wrap.current; if (!w) return
+    const z1 = zr.current, z2 = clampZ(z1 * f)
+    pend.current = { u: (w.scrollLeft + px) / z1, v: (w.scrollTop + py) / z1, px, py }
+    setZ(z2)
+  }
+  const zoomBtn = f => { const w = wrap.current; if (w) zoomAt(f, w.clientWidth / 2, w.clientHeight / 2) }
+  const reset = () => { pend.current = { u: 0, v: 0, px: 0, py: 0 }; setZ(z0) }
+  useLayoutEffect(() => {
+    const p = pend.current, w = wrap.current
+    if (p && w) { w.scrollLeft = p.u * z - p.px; w.scrollTop = p.v * z - p.py; pend.current = null }
+  }, [z])
+  useEffect(() => {
+    const w = wrap.current; if (!w) return
+    const onWheel = e => { e.preventDefault(); const r = w.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top) }
+    w.addEventListener('wheel', onWheel, { passive: false })
+    return () => w.removeEventListener('wheel', onWheel)
+  }, [view])
+  const down = e => { ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); moved.current = false
+    if (ptrs.current.size === 2) { const [a, b] = [...ptrs.current.values()]; pinch.current = Math.hypot(a.x - b.x, a.y - b.y) } }
+  const move = e => {
+    const p = ptrs.current.get(e.pointerId), w = wrap.current; if (!p || !w) return
+    if (ptrs.current.size >= 2) {
+      p.x = e.clientX; p.y = e.clientY
+      const [a, b] = [...ptrs.current.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = w.getBoundingClientRect()
+      if (pinch.current > 0 && d > 0) { zoomAt(d / pinch.current, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); moved.current = true }
+      pinch.current = d; return
+    }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y
+    if (!moved.current && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6) return
+    if (!moved.current) { try { w.setPointerCapture(e.pointerId) } catch (x) { /* 무시 */ } }
+    moved.current = true; w.scrollLeft -= dx; w.scrollTop -= dy; p.x = e.clientX; p.y = e.clientY
+  }
+  const up = e => {
+    if (!ptrs.current.delete(e.pointerId)) return
+    pinch.current = 0
+    if (ptrs.current.size === 0 && moved.current) { dragged.current = true; setTimeout(() => { dragged.current = false }, 0); moved.current = false }
+  }
+  const noClickAfterDrag = e => { if (dragged.current) { e.stopPropagation(); e.preventDefault(); dragged.current = false } }
+
   const byBranch = cm.branches.map(b => ({ b, nodes: cm.nodes.filter(n => n.branch === b) }))
   const selNode = cm.nodes.find(n => n.id === sel)
   const lineCls = n => (shownState(n, ok) === '확정' ? '' : ' dash')
@@ -61,13 +105,14 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
       <p>
         <button className="pick cmbtn" aria-pressed={view === 'map'} onClick={() => setView('map')}>그림으로 보기</button>{' '}
         <button className="pick cmbtn" aria-pressed={view === 'list'} onClick={() => setView('list')}>목록으로 보기</button>
-        {view === 'map' && <>{' '}<button className="pick cmbtn" onClick={() => setZ(Math.min(2, +(z + 0.2).toFixed(2)))}>확대 +</button>{' '}
-          <button className="pick cmbtn" onClick={() => setZ(Math.max(0.3, +(z - 0.2).toFixed(2)))}>축소 −</button>{' '}
-          <button className="pick cmbtn" onClick={() => setZ(z0)}>처음</button></>}
+        {view === 'map' && <>{' '}<button className="pick cmbtn" onClick={() => zoomBtn(1.25)}>확대 +</button>{' '}
+          <button className="pick cmbtn" onClick={() => zoomBtn(1 / 1.25)}>축소 −</button>{' '}
+          <button className="pick cmbtn" onClick={reset}>처음</button></>}
       </p>
 
       {view === 'map' && <>
-        <div className="cmwrap" ref={wrap}>
+        <div className="cmwrap" ref={wrap} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={noClickAfterDrag}
+          aria-label="근인맵 그림. 끌어서 움직이고, 두 손가락 또는 휠로 크기를 바꿉니다">
           <div style={{ width: W * z, height: H * z }}>
             <div className="cmmap" style={{ width: W, height: H, transform: `scale(${z})` }}>
               <svg width={W} height={H} className="cmsvg" aria-hidden="true">
@@ -87,7 +132,7 @@ export default function CauseMap({ cm, sel, setSel, ok, setOk, goTimeline }) {
             </div>
           </div>
         </div>
-        <p className="sub">노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
+        <p className="sub">끌어서 움직이고, 두 손가락이나 휠, [확대 +]·[축소 −]로 크기를 바꿉니다. 그림 밖에서 휠을 굴리면 화면이 내려갑니다. 노드를 누르면 아래에 출처 원문과 증빙이 열립니다. 실선은 확정, 점선은 미확정, 회색 빈 칸은 미제출입니다.</p>
         {selNode ? <NodeDetail n={selNode} ok={ok} setOk={setOk} goTimeline={goTimeline} /> : <p className="sub">노드를 눌러 보십시오.</p>}
       </>}
 
